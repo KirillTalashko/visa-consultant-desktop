@@ -67,7 +67,7 @@ class RagPanelState(
         private set
     var ragDocCount by mutableStateOf(0)
         private set
-    var ragQuery by mutableStateOf("Сколько дней можно находиться в Шенгене?")
+    var ragQuery by exampleText("Сколько дней можно находиться в Шенгене?")
 
     fun openRag() {
         ragOpen = true
@@ -93,7 +93,7 @@ class RagPanelState(
         if (ragBuilding) return
         ragBuilding = true
         ragNote = null
-        ragProgress = "Подготовка…"
+        ragProgress = tr("Подготовка…")
         scope.launch {
             val k = knowledge()
             ragDocCount = k.documents().size
@@ -102,12 +102,12 @@ class RagPanelState(
                 k.rebuild(emb).collect { event ->
                     when (event) {
                         is KnowledgeIndex.RebuildEvent.Progress ->
-                            ragProgress = "${event.strategy}: ${event.done}/${event.total} чанков"
+                            ragProgress = tr("{0}: {1}/{2} чанков", event.strategy, event.done, event.total)
                         is KnowledgeIndex.RebuildEvent.Completed -> {
                             val c = event.comparison
                             ragComparison = RagComparisonView(c.docCount, c.fixed.toView(), c.structural.toView(), c.contextual.toView())
                             ragProgress = ""
-                            ragNote = "Индекс построен (эмбеддер ${emb.id}) для $ragDocCount документов."
+                            ragNote = tr("Индекс построен (эмбеддер {0}) для {1} документов.", emb.id, ragDocCount)
                         }
                     }
                 }
@@ -115,8 +115,8 @@ class RagPanelState(
                 throw e   // не глотаем отмену — пробрасываем для корректного завершения scope
             } catch (e: Exception) {
                 ragProgress = ""
-                ragNote = "Ошибка: ${e.message}" +
-                    if (emb is OllamaEmbedder) "\nСовет: запусти Ollama (`ollama serve` + `ollama pull nomic-embed-text`) или выключи Ollama выше — сработает офлайн-фолбэк." else ""
+                ragNote = tr("Ошибка: {0}", e.message) +
+                    if (emb is OllamaEmbedder) tr("\nСовет: запусти Ollama (`ollama serve` + `ollama pull nomic-embed-text`) или выключи Ollama выше — сработает офлайн-фолбэк.") else ""
             } finally {
                 (emb as? OllamaEmbedder)?.close()
                 ragBuilding = false
@@ -182,7 +182,7 @@ class RagPanelState(
         val q = ragQuery.trim()
         val gw = client
         if (q.isEmpty() || ragAnswering) return
-        if (gw == null) { ragNote = "Нет ключа LLM — задайте его в «Настройках»."; return }
+        if (gw == null) { ragNote = tr("Нет ключа LLM — задайте его в «Настройках»."); return }
         ragAnswering = true
         ragNote = null
         ragAnswerRag = null
@@ -195,7 +195,7 @@ class RagPanelState(
                 val (ans, trace) = k.answerWithTrace(gw, emb, q, ragOptions())  // с RAG — улучшенный пайплайн
                 ragAnswerRag = ans
                 ragTrace = trace
-            }.onFailure { ragNote = "Ошибка ответа: ${it.message}" }
+            }.onFailure { ragNote = tr("Ошибка ответа: {0}", it.message) }
         }
     }
 
@@ -234,10 +234,10 @@ class RagPanelState(
             runCatchingCancellable {
                 val k = knowledge()
                 val after = k.retrieveLocal(emb, ragOptions(), q)   // локальный retrieval один раз, без облака
-                ragVsLocal = timeRagVs("Локальная · $ragLocalModel", true) { k.generate(localGw, after, q) }
-                ragVsCloud = if (cloudGw != null) timeRagVs("Облачная · deepseek-chat", true) { k.generate(cloudGw, after, q) }
-                    else RagVsResult("Облачная", false, null, 0, "Нет облачного ключа — RAG работает и без него, чисто локально.")
-            }.onFailure { ragNote = "Ошибка сравнения: ${it.message}" }
+                ragVsLocal = timeRagVs(tr("Локальная · {0}", ragLocalModel), true) { k.generate(localGw, after, q) }
+                ragVsCloud = if (cloudGw != null) timeRagVs(tr("Облачная · deepseek-chat"), true) { k.generate(cloudGw, after, q) }
+                    else RagVsResult(tr("Облачная"), false, null, 0, tr("Нет облачного ключа — RAG работает и без него, чисто локально."))
+            }.onFailure { ragNote = tr("Ошибка сравнения: {0}", it.message) }
             runCatchingCancellable { localGw.close() }
             runCatchingCancellable { cloudGw?.close() }
         }
@@ -254,7 +254,7 @@ class RagPanelState(
     /** Подставить вопрос-ловушку (нет в базе) и сравнить — наглядно: без RAG выдумает, с RAG честно откажет. */
     fun askNegativeExample() {
         ragQuery = knowledge().goldQuestions().firstOrNull { it.isNegative }?.question
-            ?: "Как оформить визу для экспедиции на Северный полюс?"
+            ?: tr("Как оформить визу для экспедиции на Северный полюс?")
         ragCompare()
     }
 
@@ -262,16 +262,16 @@ class RagPanelState(
     fun runGoldAnswers() {
         val gw = client
         if (goldRunning) return
-        if (gw == null) { ragNote = "Нет ключа LLM — задайте его в «Настройках»."; return }
+        if (gw == null) { ragNote = tr("Нет ключа LLM — задайте его в «Настройках»."); return }
         goldRunning = true
         ragNote = null
         goldAnswers = emptyList()
-        goldProgress = "Подготовка…"
+        goldProgress = tr("Подготовка…")
         ragJob({ goldRunning = false }) { emb ->
             runCatchingCancellable {
-                knowledge().goldAnswers(gw, emb, ragOptions()) { i, n -> goldProgress = "вопрос $i/$n" }
+                knowledge().goldAnswers(gw, emb, ragOptions()) { i, n -> goldProgress = tr("вопрос {0}/{1}", i, n) }
             }.onSuccess { goldAnswers = it; goldProgress = "" }
-                .onFailure { ragNote = "Ошибка прогона набора: ${it.message}"; goldProgress = "" }
+                .onFailure { ragNote = tr("Ошибка прогона набора: {0}", it.message); goldProgress = "" }
         }
     }
 
@@ -284,12 +284,12 @@ class RagPanelState(
         goldRetrievalRunning = true
         ragNote = null
         goldRetrieval = emptyList()
-        goldRetrievalProgress = "Подготовка…"
+        goldRetrievalProgress = tr("Подготовка…")
         ragJob({ goldRetrievalRunning = false }) { emb ->
             runCatchingCancellable {
-                knowledge().goldRetrieval(client, emb, ragOptions()) { i, n -> goldRetrievalProgress = "вопрос $i/$n" }
+                knowledge().goldRetrieval(client, emb, ragOptions()) { i, n -> goldRetrievalProgress = tr("вопрос {0}/{1}", i, n) }
             }.onSuccess { goldRetrieval = it; goldRetrievalProgress = "" }
-                .onFailure { ragNote = "Ошибка сравнения поиска: ${it.message}"; goldRetrievalProgress = "" }
+                .onFailure { ragNote = tr("Ошибка сравнения поиска: {0}", it.message); goldRetrievalProgress = "" }
         }
     }
 
@@ -305,16 +305,16 @@ class RagPanelState(
     fun runCitationEval() {
         val gw = client
         if (citationEvalRunning) return
-        if (gw == null) { ragNote = "Нет ключа LLM — задайте его в «Настройках»."; return }
+        if (gw == null) { ragNote = tr("Нет ключа LLM — задайте его в «Настройках»."); return }
         citationEvalRunning = true
         ragNote = null
         citationChecks = emptyList()
-        citationEvalProgress = "Подготовка…"
+        citationEvalProgress = tr("Подготовка…")
         ragJob({ citationEvalRunning = false }) { emb ->
             runCatchingCancellable {
-                knowledge().citationEval(gw, emb, ragOptions()) { i, n -> citationEvalProgress = "вопрос $i/$n" }
+                knowledge().citationEval(gw, emb, ragOptions()) { i, n -> citationEvalProgress = tr("вопрос {0}/{1}", i, n) }
             }.onSuccess { citationChecks = it; citationEvalProgress = "" }
-                .onFailure { ragNote = "Ошибка проверки цитат: ${it.message}"; citationEvalProgress = "" }
+                .onFailure { ragNote = tr("Ошибка проверки цитат: {0}", it.message); citationEvalProgress = "" }
         }
     }
 }

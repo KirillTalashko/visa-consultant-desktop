@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 620" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="620" viewBox="0 0 1024 620" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">
   <title>NYC skyline — line art (Empire State + One WTC)</title>
   <g stroke-width="1.4" stroke-opacity=".42">
     <path d="M0,366 L44,366 L44,352 L88,352 L88,364 L132,364 L132,350 L176,350 L176,362 L220,362 L220,352 L264,352 L264,366 L308,366 L308,352 L352,352 L352,362 L396,362 L396,350 L440,350 L440,360 L470,360 M602,360 L622,360 L622,350 L720,350 L720,360 L900,360 L900,350 L1024,350"></path>

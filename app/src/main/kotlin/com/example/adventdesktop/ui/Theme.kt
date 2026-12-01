@@ -1,6 +1,9 @@
 package com.example.adventdesktop.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -8,6 +11,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 
 /**
  * Редизайн «бумага + документ»: тёплый бумажный фон, спокойный синий акцент,
@@ -34,8 +38,8 @@ object AppPalette {
     val outlineVariantLight = Color(0xFFEAE8DF)
     val accentLight = Color(0xFF2F6BED)
     val accentHoverLight = Color(0xFF5286F2)
+    val accentTextLight = Color(0xFF2459CC)
     val winbarLight = Color(0xFFEFEDE4)
-    val shadowLight = Color(0x333C372D)
 
     // Тёмная («тёплый уголь»)
     val deskDark = Color(0xFF141311)
@@ -48,8 +52,11 @@ object AppPalette {
     val outlineVariantDark = Color(0xFF33322E)
     val accentDark = Color(0xFF6FA0F5)
     val accentHoverDark = Color(0xFF8AB4F8)
+    val accentTextDark = accentDark
+
+    /** Кнопка переключателя — белая в обеих темах: она лежит на цветном треке, а не на бумаге. */
+    val switchThumb = Color(0xFFFFFFFF)
     val winbarDark = Color(0xFF1D1C1A)
-    val shadowDark = Color(0x8C000000)
 }
 
 private val LightColors = lightColorScheme(
@@ -121,6 +128,15 @@ object AppColors {
         @Composable @ReadOnlyComposable
         get() = if (LocalIsDarkTheme.current) AppPalette.accentHoverDark else AppPalette.accentHoverLight
 
+    /**
+     * Акцент для ТЕКСТА: подписи, ссылки, метки. Чистый [accent] на бумаге даёт ~4.5:1 — впритык
+     * к порогу AA, а мелкий кегль требует запаса. Заливки, иконки и границы красятся [accent],
+     * буквы — этим токеном (в светлой теме он темнее, в тёмной совпадает с акцентом).
+     */
+    val accentText: Color
+        @Composable @ReadOnlyComposable
+        get() = if (LocalIsDarkTheme.current) AppPalette.accentTextDark else AppPalette.accentTextLight
+
     /** Основной текст. */
     val ink: Color
         @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.onSurface
@@ -145,11 +161,6 @@ object AppColors {
     val desk: Color
         @Composable @ReadOnlyComposable
         get() = if (LocalIsDarkTheme.current) AppPalette.deskDark else AppPalette.deskLight
-
-    /** Тёплый цвет тени — для Modifier.shadow(ambientColor/spotColor). */
-    val shadow: Color
-        @Composable @ReadOnlyComposable
-        get() = if (LocalIsDarkTheme.current) AppPalette.shadowDark else AppPalette.shadowLight
 }
 
 /** Цвета статусов документов чек-листа. */
@@ -171,12 +182,31 @@ object StatusColors {
     fun chipBg(status: Color): Color = status.copy(alpha = 0.13f)
 }
 
+/**
+ * Формы стоковых компонентов Material (поля ввода, меню, AlertDialog) — из той же шкалы [Radii],
+ * что и наши собственные поверхности. Без этого `OutlinedTextField` и `DropdownMenu` приходят с
+ * заводскими 4.dp и выглядят чужими рядом со скруглёнными карточками.
+ */
+private val AdventShapes = Shapes(
+    extraSmall = RoundedCornerShape(Radii.sm),
+    small = RoundedCornerShape(Radii.sm),
+    medium = RoundedCornerShape(Radii.md),
+    large = RoundedCornerShape(Radii.lg),
+    extraLarge = RoundedCornerShape(Radii.dialog)
+)
+
 @Composable
 fun AdventTheme(dark: Boolean = false, content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalIsDarkTheme provides dark) {
+    CompositionLocalProvider(
+        LocalIsDarkTheme provides dark,
+        // Material раздувает любой кликабельный элемент до 48.dp — норма для пальца, не для мыши.
+        // На десктопе это ломало ритм: строки сайдбара и чипы стояли на 48, а не на заданных отступах.
+        LocalMinimumInteractiveComponentSize provides Dp.Unspecified
+    ) {
         MaterialTheme(
             colorScheme = if (dark) DarkColors else LightColors,
             typography = AdventTypography,
+            shapes = AdventShapes,
             content = content
         )
     }

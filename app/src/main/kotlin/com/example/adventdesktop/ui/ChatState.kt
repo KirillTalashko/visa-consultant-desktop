@@ -79,7 +79,8 @@ import com.example.adventdesktop.domain.ToolGateway
 import com.example.adventdesktop.domain.ToolGatewayFactory
 import com.example.adventdesktop.domain.DevToolGatewayFactory
 import com.example.adventdesktop.domain.UserProfile
-import com.example.adventdesktop.domain.VISA_SYSTEM_PROMPT
+import com.example.adventdesktop.domain.AppLanguage
+import com.example.adventdesktop.domain.visaSystemPrompt
 import com.example.adventdesktop.domain.VisaAgent
 import com.example.adventdesktop.domain.WorkingMemory
 import com.example.adventdesktop.domain.transitionTo
@@ -259,15 +260,15 @@ class ChatState(
         private set
     /** Где живёт сервер: удалённый (развёрнутый на VPS, 24/7) или локальный подпроцесс. */
     val mcpIsRemote: Boolean get() = config.mcpRemoteUrl.isNotBlank()
-    val mcpServerUrl: String get() = config.mcpRemoteUrl.ifBlank { "локальный подпроцесс (stdio)" }
-    var mcpVisaCountry by mutableStateOf("Испания")
-    var mcpVisaCitizenship by mutableStateOf("Россия")
+    val mcpServerUrl: String get() = config.mcpRemoteUrl.ifBlank { tr("локальный подпроцесс (stdio)") }
+    var mcpVisaCountry by exampleText("Испания")
+    var mcpVisaCitizenship by exampleText("Россия")
     var mcpVisaLoading by mutableStateOf(false)
         private set
     var mcpVisaResult by mutableStateOf<String?>(null)
         private set
     // --- День 19: композиция MCP-инструментов (пайплайн visa_search → visa_summarize → save_report) ---
-    var mcpPipelineQuery by mutableStateOf("Испания туристическая виза для граждан России: документы, сборы, сроки")
+    var mcpPipelineQuery by exampleText("Испания туристическая виза для граждан России: документы, сборы, сроки")
     var mcpPipelineRunning by mutableStateOf(false)
         private set
     var mcpPipelineMode by mutableStateOf<String?>(null)
@@ -281,7 +282,11 @@ class ChatState(
         private set
     private var mcpGateway: ToolGateway? = null
 
+    /** Текущий язык интерфейса и ответов (см. [chooseLanguage]). */
+    val language: AppLanguage get() = config.language
+
     init {
+        I18n.language = config.language
         rebuildAgent()
         val state = accounts.state()
         accountList = state.accounts
@@ -311,7 +316,7 @@ class ChatState(
     // --- аккаунты ---
 
     fun completeOnboarding(newProfile: UserProfile) {
-        val account = accounts.create(newProfile.name.ifBlank { "Профиль" })
+        val account = accounts.create(newProfile.name.ifBlank { tr("Профиль") })
         accounts.profiles(account.id).save(newProfile)
         // Засев фактов профиля (имя/описание) в долговременную память с нуля: «ЧТО известно» — в одном слое.
         syncProfileFacts(accounts.memory(account.id), UserProfile(), newProfile)
@@ -394,7 +399,7 @@ class ChatState(
         promptProposals = emptyList()
         applyOverrides()
         profile = profileStore?.load() ?: UserProfile(name = account.name)
-        current = conversations?.latest() ?: conversations?.create(DEFAULT_TITLE)
+        current = conversations?.latest() ?: conversations?.create(tr(DEFAULT_TITLE))
         refreshList()
         needsOnboarding = false
     }
@@ -413,7 +418,7 @@ class ChatState(
             return
         }
         if (activeAgent == null) {
-            error = "Нет ключа для провайдера «${model.provider}». Откройте «Настройки»."
+            error = tr("Нет ключа для провайдера «{0}». Откройте «Настройки».", model.provider)
             return
         }
         input = ""
@@ -443,7 +448,7 @@ class ChatState(
                     refreshList()
                     scope.launch { runExtraction(withReply) }
                 }
-                .onFailure { error = it.message ?: "Ошибка запроса" }
+                .onFailure { error = it.message ?: tr("Ошибка запроса") }
             loading = false
         }
     }
@@ -477,7 +482,7 @@ class ChatState(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                "⚠️ Ошибка ассистента разработчика: ${e.message}"
+                tr("⚠️ Ошибка ассистента разработчика: {0}", e.message)
             } finally {
                 loading = false
             }
@@ -494,17 +499,17 @@ class ChatState(
         val stats = index.stats()
         val docs = index.documents()
         return buildString {
-            appendLine("**Ассистент разработчика** — отвечаю на вопросы об этом проекте по его документации.")
+            appendLine(tr("**Ассистент разработчика** — отвечаю на вопросы об этом проекте по его документации."))
             appendLine()
-            appendLine("• `/help <вопрос>` — ответ по докам проекта + текущая git-ветка (через MCP)")
-            appendLine("• `/help index` — переиндексировать документацию проекта")
+            appendLine(tr("• `/help <вопрос>` — ответ по докам проекта + текущая git-ветка (через MCP)"))
+            appendLine(tr("• `/help index` — переиндексировать документацию проекта"))
             appendLine()
-            if (stats == null) appendLine("⚠️ Индекс ещё не построен — выполните `/help index`.")
-            else appendLine("Индекс: **${stats.docCount} документов**, ${stats.chunkCount} чанков, эмбеддер `${stats.embedderId}`.")
+            if (stats == null) appendLine(tr("⚠️ Индекс ещё не построен — выполните `/help index`."))
+            else appendLine(tr("Индекс: **{0} документов**, {1} чанков, эмбеддер `{2}`.", stats.docCount, stats.chunkCount, stats.embedderId))
             appendLine()
-            appendLine("Корпус (${docs.size} файлов):")
+            appendLine(tr("Корпус ({0} файлов):", docs.size))
             docs.take(DEV_DOCS_PREVIEW).forEach { appendLine("  • ${it.source}") }
-            if (docs.size > DEV_DOCS_PREVIEW) append("  … и ещё ${docs.size - DEV_DOCS_PREVIEW}")
+            if (docs.size > DEV_DOCS_PREVIEW) append(tr("  … и ещё {0}", docs.size - DEV_DOCS_PREVIEW))
         }.trim()
     }
 
@@ -517,13 +522,12 @@ class ChatState(
             val docs = index.documents()
             buildString {
                 appendLine(
-                    "✅ Документация проекта проиндексирована: **${stats.docCount} документов**, " +
-                        "${stats.chunkCount} чанков за ${stats.buildMs} мс (эмбеддер `${stats.embedderId}`).",
+                    tr("✅ Документация проекта проиндексирована: **{0} документов**, {1} чанков за {2} мс (эмбеддер `{3}`).", stats.docCount, stats.chunkCount, stats.buildMs, stats.embedderId),
                 )
                 appendLine()
-                appendLine("В индексе:")
+                appendLine(tr("В индексе:"))
                 docs.take(DEV_DOCS_PREVIEW).forEach { appendLine("  • ${it.source}") }
-                if (docs.size > DEV_DOCS_PREVIEW) append("  … и ещё ${docs.size - DEV_DOCS_PREVIEW}")
+                if (docs.size > DEV_DOCS_PREVIEW) append(tr("  … и ещё {0}", docs.size - DEV_DOCS_PREVIEW))
             }.trim()
         } finally {
             (embedder as? OllamaEmbedder)?.close()
@@ -533,7 +537,7 @@ class ChatState(
     /** `/help <вопрос>` — ответ по докам проекта; источники и ветка дописываются приложением. */
     private suspend fun devAnswer(question: String): String {
         val gateway = client ?: return noKeyError()
-        if (projectDocs().stats() == null) return "⚠️ Индекс доков проекта пуст — сначала выполните `/help index`."
+        if (projectDocs().stats() == null) return tr("⚠️ Индекс доков проекта пуст — сначала выполните `/help index`.")
 
         val answer = DevAssistant(
             gateway = gateway,
@@ -543,10 +547,10 @@ class ChatState(
 
         return buildString {
             append(answer.text)
-            answer.branch?.let { appendLine(); appendLine(); append("🌿 Ветка проекта: `$it`") }
+            answer.branch?.let { appendLine(); appendLine(); append(tr("🌿 Ветка проекта: `{0}`", it)) }
             if (answer.sources.isNotEmpty()) {
                 appendLine(); appendLine()
-                append("📄 Источники: ${answer.sources.joinToString(", ")}")
+                append(tr("📄 Источники: {0}", answer.sources.joinToString(", ")))
             }
         }
     }
@@ -651,7 +655,7 @@ class ChatState(
         val ctx = conv.task ?: return
         if (chosen.isEmpty() || loading || ctx.awaiting != Awaiting.CHOICE) return
         input = ""
-        val updated = conv.withMessage(Message(Role.User, "Выбран подход: $chosen"))
+        val updated = conv.withMessage(Message(Role.User, tr("Выбран подход: {0}", chosen)))
             .copy(task = ctx.copy(approach = chosen, awaiting = Awaiting.NONE, options = emptyList(), prompt = ""))
         current = updated
         repo.save(updated)
@@ -666,13 +670,13 @@ class ChatState(
         val ctx = conv.task ?: return
         val ds = docStore ?: return
         if (loading) return
-        val saved = ds.save(conv.id, file) ?: run { error = "Не удалось сохранить файл"; return }
+        val saved = ds.save(conv.id, file) ?: run { error = tr("Не удалось сохранить файл"); return }
         val label = if (ctx.awaiting == Awaiting.DOCUMENT && ctx.prompt.isNotBlank()) ctx.prompt else saved
         val entry = "$label → $saved"
         val docText = PdfText.extract(file)   // content-aware: пайплайн увидит содержимое (сверка ФИО/дат), а не только метку
         // Снять из «ожидают загрузки», если этот документ откладывали ранее.
         val pending = ctx.pending.filterNot { label.isNotBlank() && it.contains(label, ignoreCase = true) }
-        val updated = conv.withMessage(Message(Role.User, "Приложен документ: $saved ($label)"))
+        val updated = conv.withMessage(Message(Role.User, tr("Приложен документ: {0} ({1})", saved, label)))
             .copy(task = ctx.copy(docs = ctx.docs + entry, docTexts = ctx.docTexts + (entry to docText), pending = pending, awaiting = Awaiting.NONE, prompt = ""))
         current = updated
         repo.save(updated)
@@ -714,10 +718,10 @@ class ChatState(
         val ctx = conv.task ?: return
         val ds = docStore ?: return
         if (loading) return
-        val saved = ds.save(conv.id, file) ?: run { error = "Не удалось сохранить файл"; return }
+        val saved = ds.save(conv.id, file) ?: run { error = tr("Не удалось сохранить файл"); return }
         val entry = "$label → $saved"
         val docText = PdfText.extract(file)
-        val updated = conv.withMessage(Message(Role.User, "Приложен документ: $saved ($label)"))
+        val updated = conv.withMessage(Message(Role.User, tr("Приложен документ: {0} ({1})", saved, label)))
             .copy(task = ctx.copy(docs = ctx.docs + entry, docTexts = ctx.docTexts + (entry to docText), pending = ctx.pending - label))
         current = updated
         repo.save(updated)
@@ -733,10 +737,10 @@ class ChatState(
         val repo = conversations ?: return
         val ctx = conv.task ?: return
         if (loading || ctx.awaiting != Awaiting.DOCUMENT) return
-        val doc = ctx.prompt.ifBlank { "документ" }
-        memory?.addConstraint(conv.id, "Дозагрузить документ: $doc")
+        val doc = ctx.prompt.ifBlank { tr("документ") }
+        memory?.addConstraint(conv.id, tr("Дозагрузить документ: {0}", doc))
         val advanced = ctx.copy(
-            done = ctx.done + "Шаг ${ctx.step + 1}: выполнен, ожидает документ «$doc» (приложить позже)",
+            done = ctx.done + tr("Шаг {0}: выполнен, ожидает документ «{1}» (приложить позже)", ctx.step + 1, doc),
             pending = ctx.pending + doc, step = ctx.step + 1, awaiting = Awaiting.NONE, prompt = ""
         )
         val nextCtx = if (advanced.total > 0 && advanced.step >= advanced.total) advanced.transitionTo(TaskState.VALIDATION) else advanced
@@ -790,9 +794,9 @@ class ChatState(
                     withTimeoutOrNull(40_000) {
                         gateway.connect()
                         gateway.listTools()
-                    } ?: error("MCP-сервер не ответил за 40 с (недоступен? первый запуск npx мог скачивать пакет — повторите).")
+                    } ?: error(tr("MCP-сервер не ответил за 40 с (недоступен? первый запуск npx мог скачивать пакет — повторите)."))
                 }.onSuccess { mcpTools = it }
-                    .onFailure { mcpError = it.message ?: "Не удалось подключиться к MCP" }
+                    .onFailure { mcpError = it.message ?: tr("Не удалось подключиться к MCP") }
             } finally {
                 mcpConnecting = false   // всегда: иначе окно «Инструменты MCP» зависнет в состоянии подключения
             }
@@ -810,8 +814,8 @@ class ChatState(
             val t0 = System.currentTimeMillis()
             try {
                 runCatchingCancellable { gateway.listTools() }
-                    .onSuccess { mcpCheckResult = "✓ сервер ответил за ${System.currentTimeMillis() - t0} мс · инструментов: ${it.size}" }
-                    .onFailure { mcpCheckResult = "✗ нет ответа: ${it.message}" }
+                    .onSuccess { mcpCheckResult = tr("✓ сервер ответил за {0} мс · инструментов: {1}", System.currentTimeMillis() - t0, it.size) }
+                    .onFailure { mcpCheckResult = tr("✗ нет ответа: {0}", it.message) }
             } finally {
                 mcpChecking = false   // всегда: иначе при отмене/сбое спиннер залипнет, а гейт не пустит повтор
             }
@@ -822,7 +826,7 @@ class ChatState(
     fun callVisaRequirements() {
         val gateway = mcpGateway ?: return
         val destination = mcpVisaCountry.trim()
-        val citizenship = mcpVisaCitizenship.trim().ifBlank { "Россия" }
+        val citizenship = mcpVisaCitizenship.trim().ifBlank { tr("Россия") }
         if (destination.isEmpty() || mcpVisaLoading) return
         mcpVisaLoading = true
         mcpVisaResult = null
@@ -831,11 +835,11 @@ class ChatState(
                 runCatchingCancellable {
                     gateway.callTool(
                         "get_visa_requirements",
-                        mapOf("destination" to destination, "citizenship" to citizenship, "purpose" to "туризм"),
+                        mapOf("destination" to destination, "citizenship" to citizenship, "purpose" to tr("туризм")),
                     )
                 }
                     .onSuccess { mcpVisaResult = it }
-                    .onFailure { mcpVisaResult = "ошибка: ${it.message}" }
+                    .onFailure { mcpVisaResult = tr("ошибка: {0}", it.message) }
             } finally {
                 mcpVisaLoading = false   // всегда: иначе при отмене/сбое спиннер залипнет, а гейт не пустит повтор
             }
@@ -862,7 +866,7 @@ class ChatState(
                 runCatchingCancellable { gateway.callTool("get-sum", mapOf("a" to 2, "b" to 3)) }
                     .onSuccess { sb.append("🔧 get-sum(2, 3) → ").append(it.replace("\n", " ").take(120)) }
                     .onFailure { sb.append("🔧 get-sum → ✗ ${it.message}") }
-                mcpExtraTestResult = "✓ за ${System.currentTimeMillis() - t0} мс:\n$sb"
+                mcpExtraTestResult = tr("✓ за {0} мс:\n{1}", System.currentTimeMillis() - t0, sb)
             } finally {
                 mcpExtraTesting = false   // всегда: иначе при отмене/сбое гейт не пустит повторный прогон
             }
@@ -879,25 +883,26 @@ class ChatState(
         val query = mcpPipelineQuery.trim()
         if (query.isEmpty() || mcpPipelineRunning) return
         mcpPipelineRunning = true
-        mcpPipelineMode = "детерминированный — код вызывает 3 тула по порядку"
+        mcpPipelineMode = tr("детерминированный — код вызывает 3 тула по порядку")
         mcpPipelineSteps = emptyList()
         scope.launch {
             val steps = mutableListOf<PipelineStep>()
             fun push(s: PipelineStep) { steps.add(s); mcpPipelineSteps = steps.toList() }
             try {
                 // Шаг 1 — ПОЛУЧИТЬ данные.
-                val r1 = runCatchingCancellable { gateway.callTool("visa_search", mapOf("query" to query)) }
-                    .getOrElse { "ошибка: ${it.message}" }
-                push(PipelineStep("visa_search", "1. visa_search — получить данные", r1, !r1.startsWith("ошибка")))
+                // Успех шага — по Result, а не по тексту: текст ошибки теперь переводится.
+                val t1 = runCatchingCancellable { gateway.callTool("visa_search", mapOf("query" to query)) }
+                val r1 = t1.getOrElse { tr("ошибка: {0}", it.message) }
+                push(PipelineStep("visa_search", tr("1. visa_search — получить данные"), r1, t1.isSuccess))
                 // Шаг 2 — ОБРАБОТАТЬ вывод шага 1.
-                val r2 = runCatchingCancellable { gateway.callTool("visa_summarize", mapOf("text" to r1, "focus" to query)) }
-                    .getOrElse { "ошибка: ${it.message}" }
-                push(PipelineStep("visa_summarize", "2. visa_summarize — обработать вывод шага 1", r2, !r2.startsWith("ошибка")))
+                val t2 = runCatchingCancellable { gateway.callTool("visa_summarize", mapOf("text" to r1, "focus" to query)) }
+                val r2 = t2.getOrElse { tr("ошибка: {0}", it.message) }
+                push(PipelineStep("visa_summarize", tr("2. visa_summarize — обработать вывод шага 1"), r2, t2.isSuccess))
                 // Шаг 3 — СОХРАНИТЬ вывод шага 2.
                 val fname = "visa-report-${System.currentTimeMillis()}.md"
-                val r3 = runCatchingCancellable { gateway.callTool("save_report", mapOf("filename" to fname, "content" to r2)) }
-                    .getOrElse { "ошибка: ${it.message}" }
-                push(PipelineStep("save_report", "3. save_report — сохранить вывод шага 2", r3, !r3.startsWith("ошибка")))
+                val t3 = runCatchingCancellable { gateway.callTool("save_report", mapOf("filename" to fname, "content" to r2)) }
+                val r3 = t3.getOrElse { tr("ошибка: {0}", it.message) }
+                push(PipelineStep("save_report", tr("3. save_report — сохранить вывод шага 2"), r3, t3.isSuccess))
             } finally {
                 mcpPipelineRunning = false   // всегда: иначе кнопка «прогнать» останется мёртвой до конца сессии
             }
@@ -914,7 +919,7 @@ class ChatState(
         val query = mcpPipelineQuery.trim()
         if (query.isEmpty() || mcpPipelineRunning) return
         mcpPipelineRunning = true
-        mcpPipelineMode = "агентный — LLM сам решает и вызывает тулы (tool-loop)"
+        mcpPipelineMode = tr("агентный — LLM сам решает и вызывает тулы (tool-loop)")
         mcpPipelineSteps = emptyList()
         scope.launch {
             val steps = mutableListOf<PipelineStep>()
@@ -923,16 +928,17 @@ class ChatState(
                     val pipelineTools = gateway.listTools().filter { it.name in PIPELINE_TOOL_NAMES }
                     val messages = listOf(
                         Message(Role.System, PIPELINE_AGENT_PROMPT),
-                        Message(Role.User, "Цель: по теме «$query» собери актуальную выжимку и сохрани её в файл-отчёт."),
+                        // Инструкция по-русски, язык итогового ответа — из настройки (см. AppLanguage.replyReminder).
+                        Message(Role.User, "Цель: по теме «$query» собери актуальную выжимку и сохрани её в файл-отчёт." + language.replyReminder()),
                     )
                     val resp = llm.complete(messages, pipelineTools) { name, args -> gateway.callToolJson(name, args) }
                     resp.toolResults.forEachIndexed { i, tr ->
                         steps.add(PipelineStep(tr.name, "${i + 1}. 🔧 ${tr.name}(${tr.args.take(80)})", tr.result, true))
                     }
-                    steps.add(PipelineStep("(итог)", "Ответ агента", resp.text, true))
+                    steps.add(PipelineStep(tr("(итог)"), tr("Ответ агента"), resp.text, true))
                     mcpPipelineSteps = steps.toList()
                 }.onFailure {
-                    mcpPipelineSteps = listOf(PipelineStep("(ошибка)", "Сбой пайплайна", it.message ?: "неизвестно", false))
+                    mcpPipelineSteps = listOf(PipelineStep(tr("(ошибка)"), tr("Сбой пайплайна"), it.message ?: tr("неизвестно"), false))
                 }
             } finally {
                 mcpPipelineRunning = false   // общий флаг с runPipelineDeterministic — сбрасываем так же надёжно
@@ -1017,7 +1023,7 @@ class ChatState(
 
     var connectorsOpen by mutableStateOf(false)
         private set
-    var connectorAsk by mutableStateOf("Какие документы я уже приложил?")
+    var connectorAsk by exampleText("Какие документы я уже приложил?")
     var connectorRunning by mutableStateOf(false)
         private set
     var connectorVia by mutableStateOf<String?>(null)
@@ -1086,6 +1092,18 @@ class ChatState(
         }
     }
 
+    /**
+     * Язык интерфейса и ответов агента. Интерфейс перерисовывается сам ([I18n.language] — снапшот-состояние),
+     * а агент пересобирается: язык ответа зашит в системный промпт переменной.
+     */
+    fun chooseLanguage(value: AppLanguage) {
+        if (value == config.language) return
+        config = config.copy(language = value)
+        configStore.save(config)
+        I18n.language = value
+        rebuildAgent()
+    }
+
     /** Режим разработчика: только видимость инженерных витрин (без пересборки агента). */
     fun setDeveloperMode(value: Boolean) {
         config = config.copy(developerMode = value)
@@ -1107,12 +1125,12 @@ class ChatState(
             )
             runCatchingCancellable {
                 val tools = gw.listTools()
-                val messages = listOf(Message(Role.System, VISA_SYSTEM_PROMPT), Message(Role.User, goal))
+                val messages = listOf(Message(Role.System, visaSystemPrompt(language)), Message(Role.User, goal))
                 llm.complete(messages, tools) { name, args -> gw.callToolJson(name, args) }
             }.onSuccess { resp ->
                 val steps = resp.toolResults.map { PipelineStep(it.name, "🔧 ${it.name}(${it.args.take(60)})", it.result, true) }
                 connectorMcpRun = ConnectorRun(resp.text, steps, resp.usage)
-            }.onFailure { connectorMcpRun = ConnectorRun("ошибка: ${it.message}", emptyList(), null) }
+            }.onFailure { connectorMcpRun = ConnectorRun(tr("ошибка: {0}", it.message), emptyList(), null) }
             if (temp) runCatchingCancellable { gw.close() }
             connectorRunning = false
         }
@@ -1130,7 +1148,7 @@ class ChatState(
             }.onSuccess { r ->
                 val steps = r.calls.map { PipelineStep("visa-cli", "[CLI] ${it.command}", it.result, true) }
                 connectorSkillRun = ConnectorRun(r.reply, steps, r.usage)
-            }.onFailure { connectorSkillRun = ConnectorRun("ошибка: ${it.message}", emptyList(), null) }
+            }.onFailure { connectorSkillRun = ConnectorRun(tr("ошибка: {0}", it.message), emptyList(), null) }
             connectorRunning = false
         }
     }
@@ -1158,8 +1176,8 @@ class ChatState(
                 analyzer.analyze(data)
             }.onSuccess { props ->
                 promptProposals = props
-                promptTuneNote = if (props.isEmpty()) "Пока нечего предложить — мало сигналов в диалогах." else null
-            }.onFailure { promptTuneNote = "Ошибка анализа: ${it.message}" }
+                promptTuneNote = if (props.isEmpty()) tr("Пока нечего предложить — мало сигналов в диалогах.") else null
+            }.onFailure { promptTuneNote = tr("Ошибка анализа: {0}", it.message) }
             lastAnalyzedMs = System.currentTimeMillis()
             promptTuneRunning = false
         }
@@ -1186,7 +1204,7 @@ class ChatState(
         overrideStore?.clear()
         applyOverrides()
         promptProposals = emptyList()
-        promptTuneNote = "Персонализация сброшена."
+        promptTuneNote = tr("Персонализация сброшена.")
     }
 
     // --- агент-разведчик: предложение доп-активности (пробное собеседование) ---
@@ -1235,7 +1253,7 @@ class ChatState(
         scope.launch {
             runCatchingCancellable { ia.turn(taskText, emptyList()) }
                 .onSuccess { interviewMessages = listOf(Message(Role.Assistant, it.text, usage = it.usage)) }
-                .onFailure { error = it.message ?: "Ошибка собеседования" }
+                .onFailure { error = it.message ?: tr("Ошибка собеседования") }
             interviewLoading = false
         }
     }
@@ -1253,7 +1271,7 @@ class ChatState(
         scope.launch {
             runCatchingCancellable { ia.turn(taskText, history) }
                 .onSuccess { interviewMessages = interviewMessages + Message(Role.Assistant, it.text, usage = it.usage) }
-                .onFailure { error = it.message ?: "Ошибка собеседования" }
+                .onFailure { error = it.message ?: tr("Ошибка собеседования") }
             interviewLoading = false
         }
     }
@@ -1271,7 +1289,7 @@ class ChatState(
                     interviewMessages = interviewMessages + Message(Role.Assistant, it.text, usage = it.usage)
                     interviewFinished = true
                 }
-                .onFailure { error = it.message ?: "Ошибка оценки" }
+                .onFailure { error = it.message ?: tr("Ошибка оценки") }
             interviewLoading = false
         }
     }
@@ -1281,7 +1299,7 @@ class ChatState(
         val conv = current
         if (conv?.task != null && interviewFinished) {
             val verdict = interviewMessages.lastOrNull { it.role == Role.Assistant }?.text.orEmpty()
-            val updated = conv.withMessage(Message(Role.Assistant, "📋 Пройдено пробное собеседование (вне плана).\n\n$verdict"))
+            val updated = conv.withMessage(Message(Role.Assistant, tr("📋 Пройдено пробное собеседование (вне плана).") + "\n\n$verdict"))
             current = updated
             conversations?.save(updated)
             refreshList()
@@ -1335,7 +1353,7 @@ class ChatState(
      */
     private fun renderRagSources(sources: List<KnowledgeHit>): String {
         if (sources.isEmpty()) return ""
-        return "\n\n📚 Источники (наша база знаний):\n" + sources.mapIndexed { i, s ->
+        return tr("\n\n📚 Источники (наша база знаний):\n") + sources.mapIndexed { i, s ->
             "[S${i + 1}] " + s.section.ifBlank { docTitleFromFile(s.source) }
         }.joinToString("\n")
     }
@@ -1397,7 +1415,7 @@ class ChatState(
                 val result = act(orch, ctx, conv.messages, userProfile)
                 if (result.isFailure) {
                     pendingDerived = null
-                    error = result.exceptionOrNull()?.message ?: "Ошибка запроса"
+                    error = result.exceptionOrNull()?.message ?: tr("Ошибка запроса")
                     break
                 }
                 val taskStep = result.getOrThrow()
@@ -1442,7 +1460,7 @@ class ChatState(
         }
     }
 
-    private fun noKeyError() = "Нет ключа для провайдера «${model.provider}». Откройте «Настройки»."
+    private fun noKeyError() = tr("Нет ключа для провайдера «{0}». Откройте «Настройки».", model.provider)
 
     private suspend fun runExtraction(conv: Conversation) {
         val extractor = memoryExtractor ?: return
@@ -1458,7 +1476,7 @@ class ChatState(
     }
 
     fun newConversation() {
-        current = conversations?.create(DEFAULT_TITLE)
+        current = conversations?.create(tr(DEFAULT_TITLE))
         refreshList()
     }
 
@@ -1470,7 +1488,7 @@ class ChatState(
         val repo = conversations ?: return
         repo.delete(id)
         memory?.clearWorking(id)
-        if (current?.id == id) current = repo.latest() ?: repo.create(DEFAULT_TITLE)
+        if (current?.id == id) current = repo.latest() ?: repo.create(tr(DEFAULT_TITLE))
         refreshList()
     }
 
@@ -1484,6 +1502,7 @@ class ChatState(
     fun saveConfig(newConfig: DesktopConfig) {
         configStore.save(newConfig)
         config = newConfig
+        I18n.language = newConfig.language
         model = Models.byId(newConfig.modelId)
         rebuildAgent()
         error = null
@@ -1532,6 +1551,7 @@ class ChatState(
     }
 
     private fun rebuildAgent() {
+        val language = config.language
         // Прокси из настроек — ДО создания клиентов (их Ktor-движки читают HttpProxy при конструировании).
         HttpProxy.url = config.httpProxy
         client?.close()
@@ -1554,7 +1574,7 @@ class ChatState(
         // и без фолбэка режимы «Ключевые факты»/«Краткий пересказ» молча не работали бы.
         memoryPlanner = (serviceGateway ?: client)?.let { MemoryPlanner(it) }
         val guard = serviceGateway?.let { InvariantGuard(it) }
-        offerAgent = serviceGateway?.let { OfferAgent(it) }
+        offerAgent = serviceGateway?.let { OfferAgent(it, language) }
 
         // MCP-инструменты для оркестратора (Фаза 2): постоянный гейтвей, лениво подключается при первом вызове.
         // День 18: если задан удалённый MCP (VPS) — агент ходит за инструментами туда (SSE+токен), иначе локально.
@@ -1566,16 +1586,16 @@ class ChatState(
             config.mcpEnabled, config.extraMcpEnabled,
         ) else null
 
-        agent = client?.let { VisaAgent(it, guard) }
+        agent = client?.let { VisaAgent(it, guard, language) }
         // День 25: RAG в агенте — ретривер по внутренней базе знаний (детерминированно, без LLM). Тумблер в настройках.
         val retriever = if (config.ragInAgentEnabled) RagKnowledgeRetriever(knowledge(), ::ragQueryEmbedder, AGENT_RAG_OPTIONS) else null
-        orchestrator = client?.let { TaskOrchestrator(it, guard, tools = agentTools, toolGuard = ToolCallGuard(), serviceGateway = serviceGateway, retriever = retriever).apply {
+        orchestrator = client?.let { TaskOrchestrator(it, guard, tools = agentTools, toolGuard = ToolCallGuard(), serviceGateway = serviceGateway, retriever = retriever, language = language).apply {
             invariants = this@ChatState.invariants
             // Режим читается ВНУТРИ supply в момент запроса, поэтому переключение чипа не требует
             // rebuildAgent() (он закрывает HTTP-клиенты и MCP-подпроцессы).
             memory = MemorySupplier { history, limit -> supplyMemory(history, limit) }
         } }
-        interviewAgent = client?.let { MockInterviewAgent(it) }
+        interviewAgent = client?.let { MockInterviewAgent(it, language) }
         // День 20: навык (Skill + CLI). CLI читает активный аккаунт сам (accounts.json), поэтому id не пробрасываем.
         // Диалог, наоборот, пробрасываем: без `--conv` навык поднял бы документы ВСЕХ прошлых дел аккаунта.
         val runner = CliSkillRunner(accountId = null, conversationId = { current?.id })

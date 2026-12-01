@@ -27,6 +27,9 @@ enum class FormatPref(val title: String, val hint: String) {
 /**
  * Профиль пользователя (Day 12) — явные предпочтения: КАК отвечать. В отличие от памяти (ЧТО известно),
  * задаётся пользователем в онбординге и подмешивается в каждый запрос блоком `[ПРОФИЛЬ ПОЛЬЗОВАТЕЛЯ]`.
+ *
+ * Языка ответов здесь НЕТ намеренно: это настройка приложения ([AppLanguage]), единая для интерфейса и
+ * агента. Раньше поле жило тут свободным текстом с дефолтом «Русский» и тихо перебивало системный промпт.
  */
 data class UserProfile(
     val name: String = "",
@@ -35,7 +38,6 @@ data class UserProfile(
     val tone: Tone = Tone.Friendly,
     val formats: Set<FormatPref> = emptySet(),
     val constraints: String = "",
-    val language: String = "Русский"
 ) {
     /** Текст для system prompt — инструкция, как отвечать этому пользователю. */
     fun toPromptBlock(): String {

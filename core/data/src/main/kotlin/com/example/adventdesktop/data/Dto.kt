@@ -188,7 +188,6 @@ internal data class ProfileDto(
     val tone: String = "Friendly",
     val formats: List<String> = emptyList(),
     val constraints: String = "",
-    val language: String = "Русский"
 )
 
 internal fun ProfileDto.toDomain() = UserProfile(
@@ -198,12 +197,11 @@ internal fun ProfileDto.toDomain() = UserProfile(
     tone = Tone.entries.firstOrNull { it.name == tone } ?: Tone.Friendly,
     formats = formats.mapNotNull { n -> FormatPref.entries.firstOrNull { it.name == n } }.toSet(),
     constraints = constraints,
-    language = language
 )
 
 internal fun UserProfile.toDto() = ProfileDto(
     name = name, about = about, length = length.name, tone = tone.name,
-    formats = formats.map { it.name }, constraints = constraints, language = language
+    formats = formats.map { it.name }, constraints = constraints
 )
 
 // --- Аккаунты (Day 12) ---

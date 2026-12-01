@@ -5,36 +5,48 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.platform.Font as ResourceFont
+import androidx.compose.ui.text.platform.Font as PlatformFont
 import androidx.compose.ui.unit.sp
+import java.io.File
 
 /**
- * Типографика редизайна: серифные заголовки (Newsreader), санс для интерфейса и текста (Inter),
- * моноширинный для токенов и счётчиков (JetBrains Mono).
+ * Типографика редизайна: серифные заголовки (системная Georgia), санс для интерфейса и текста
+ * (Inter), моноширинный для токенов и счётчиков (JetBrains Mono).
  *
- * Файлы шрифтов положить в src/main/resources/fonts/ (имена — ниже). Если файла нет,
- * семейство молча падает на системный аналог: приложение соберётся и запустится в любом случае,
- * просто без нужного начертания.
+ * Inter и JetBrains Mono лежат в src/main/resources/fonts/. Если файла нет, семейство молча падает
+ * на системный аналог: приложение соберётся и запустится в любом случае, просто без нужного начертания.
  *
  * Правило: серифом — только заголовки и «шапки» карточек.
  * Никогда — тело сообщений и элементы управления.
  */
 
 private fun resFont(path: String, weight: FontWeight): Font? =
-    runCatching { ResourceFont(resource = path, weight = weight) }.getOrNull()
+    runCatching { PlatformFont(resource = path, weight = weight) }.getOrNull()
 
 private fun family(vararg specs: Pair<String, FontWeight>, fallback: FontFamily): FontFamily {
     val fonts = specs.mapNotNull { (path, weight) -> resFont(path, weight) }
     return if (fonts.isEmpty()) fallback else FontFamily(fonts)
 }
 
-/** Заголовки и «документные» подписи. */
-val Serif: FontFamily = family(
-    "fonts/Newsreader-Regular.ttf" to FontWeight.Normal,
-    "fonts/Newsreader-Medium.ttf" to FontWeight.Medium,
-    "fonts/Newsreader-SemiBold.ttf" to FontWeight.SemiBold,
-    fallback = FontFamily.Serif
-)
+/**
+ * Засечки из системных шрифтов Windows. Раньше здесь был встроенный Newsreader, но в нём НЕТ
+ * кириллицы (0 глифов в блоке U+0400): русские заголовки молча рисовались запасным гротеском —
+ * а засечки в заголовках и есть главный признак этого языка. Его файлы из ресурсов удалены.
+ *
+ * Georgia есть в любой Windows, покрывает кириллицу и стоит запасным в стеке самого claude.ai.
+ * Начертаний два (400 и 700): Medium подбирается как Regular, SemiBold — как Bold.
+ */
+private fun systemSerif(): FontFamily? {
+    val dir = File(System.getenv("WINDIR") ?: "C:\\Windows", "Fonts")
+    val fonts = listOf("georgia.ttf" to FontWeight.Normal, "georgiab.ttf" to FontWeight.Bold)
+        .mapNotNull { (name, weight) ->
+            File(dir, name).takeIf { it.isFile }?.let { runCatching { PlatformFont(file = it, weight = weight) }.getOrNull() }
+        }
+    return if (fonts.isEmpty()) null else FontFamily(fonts)
+}
+
+/** Заголовки и «документные» подписи. Не Windows или шрифт удалён — системная засечка по умолчанию. */
+val Serif: FontFamily = systemSerif() ?: FontFamily.Serif
 
 /** Интерфейс и основной текст. */
 val Sans: FontFamily = family(
@@ -72,7 +84,9 @@ val AdventTypography = Typography(
 
     titleLarge = TextStyle(fontFamily = Serif, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 28.sp),
     titleMedium = TextStyle(fontFamily = Serif, fontWeight = FontWeight.Medium, fontSize = 18.sp, lineHeight = 24.sp),
-    titleSmall = TextStyle(fontFamily = Serif, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 21.sp),
+    // Medium, не SemiBold: у Georgia всего два начертания, и SemiBold подбирается как Bold —
+    // жирная засечка в шапке карточки спорит с заголовком окна. Medium берёт Regular.
+    titleSmall = TextStyle(fontFamily = Serif, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 21.sp),
 
     bodyLarge = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 24.sp),
     bodyMedium = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp),

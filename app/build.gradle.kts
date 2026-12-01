@@ -35,6 +35,9 @@ dependencies {
 //   Запуск: .\gradlew.bat test
 tasks.test {
     useJUnitPlatform()
+    // Снимки экранов (UiSnapshotTest) включаются переменной окружения, а Gradle её входом задачи не
+    // считает: без этой строки повторный запуск при тех же исходниках был бы UP-TO-DATE и ничего не рисовал.
+    outputs.upToDateWhen { System.getenv("UI_SNAPSHOTS") == null }
 }
 
 compose.desktop {

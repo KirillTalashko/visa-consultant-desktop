@@ -12,6 +12,7 @@ import androidx.compose.ui.window.rememberWindowState
 import com.example.adventdesktop.di.appModules
 import com.example.adventdesktop.ui.App
 import com.example.adventdesktop.ui.ChatState
+import com.example.adventdesktop.ui.tr
 import org.koin.core.Koin
 import org.koin.core.context.startKoin
 import org.koin.core.parameter.parametersOf
@@ -27,7 +28,7 @@ fun main() {
         val state = rememberAppState(koin)
         Window(
             onCloseRequest = ::exitApplication,
-            title = "Визовый специалист",
+            title = tr("Визовый специалист"),
             icon = painterResource("icon.png"),
             state = rememberWindowState(width = 1100.dp, height = 740.dp)
         ) {
