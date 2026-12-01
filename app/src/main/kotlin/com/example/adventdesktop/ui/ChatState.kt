@@ -27,6 +27,7 @@ import com.example.adventdesktop.data.appHomeDir
 import com.example.adventdesktop.data.KnowledgeIndex
 import com.example.adventdesktop.data.OllamaEmbedder
 import com.example.adventdesktop.data.HashingEmbedder
+import com.example.adventdesktop.domain.DocsSkill
 import com.example.adventdesktop.domain.rag.Embedder
 import com.example.adventdesktop.data.RagKnowledgeRetriever
 import com.example.adventdesktop.domain.rag.CitationCheck
@@ -126,9 +127,6 @@ data class RagComparisonView(val docCount: Int, val fixed: RagStrategyView, val 
 /** День 31 — префикс команды ассистента разработчика и предел показа списка файлов корпуса. */
 private const val HELP_COMMAND = "/help"
 private const val DEV_DOCS_PREVIEW = 25
-
-/** Шапка сообщения навыка docs; вынесена, чтобы отсечь её дубль, скопированный моделью из истории. */
-private const val DOCS_SKILL_HEADER = "🧰 Навык docs (Skill + CLI)"
 
 /** Префикс [OllamaEmbedder.id] — по нему восстанавливаем эмбеддер, которым построен индекс доков. */
 private const val OLLAMA_EMBEDDER_PREFIX = "ollama:"
@@ -698,28 +696,9 @@ class ChatState(
         val repo = conversations ?: return
         scope.launch {
             val conv = current ?: return@launch
-            val state = conv.task?.renderStateBlock().orEmpty()
-            val goal = buildString {
-                if (state.isNotBlank()) append(state).append("\n\n")
-                append("Пользователь только что приложил документ «").append(justAdded).append("». ")
-                append("Вызови `visa-cli docs check` — он вернёт содержимое документов ТОЛЬКО этого дела ")
-                append("(файлы прошлых поездок в выдачу не попадают). Сверь их с досье выше: владелец (ФИО), ")
-                append("страна и даты.\n")
-                append("Правила доказательства (нарушать нельзя):\n")
-                append("1. Имя файла — НЕ доказательство. ФИО, страну и даты бери ТОЛЬКО из извлечённого ")
-                append("текста и приводи короткую цитату из него.\n")
-                append("2. Текст не извлёкся (скан) → статус «не проверено»: никаких выводов ни о владельце, ")
-                append("ни о годности такого файла.\n")
-                append("3. Не пересказывай свои прошлые сообщения — сверяй заново по [CLI_RESULT].\n")
-                append("4. Не считай людей по числу файлов: один человек прикладывает несколько документов.\n")
-                append("Кратко: что приложено, что сошлось с досье, что нет и чего не хватает по визе. ")
-                append("Противоречие, подтверждённое ЦИТАТОЙ, — предупреди ⚠️ и не принимай пакет как валидный.")
-            }
-            val run = runCatchingCancellable { engine.run(SkillDocs.load("visa-cli"), conv.messages, goal) }.getOrNull() ?: return@launch
-            val trace = run.calls.joinToString("\n") { "🔧 ${it.command}" }
-            // Шапку модель копирует из прошлых сообщений истории — режем дубль, свою добавляем сами.
-            val body = run.reply.lineSequence().filterNot { it.trim() == DOCS_SKILL_HEADER }.joinToString("\n").trim()
-            val text = "$DOCS_SKILL_HEADER\n" + (if (trace.isNotBlank()) "$trace\n\n" else "") + body
+            val goal = DocsSkill.goal(conv.task?.renderStateBlock().orEmpty(), justAdded)
+            val run = runCatchingCancellable { engine.run(SkillDocs.load("visa-cli"), DocsSkill.history(conv.messages), goal, DocsSkill.ALLOWED_COMMANDS) }.getOrNull() ?: return@launch
+            val text = DocsSkill.render(run)
             val base = current ?: return@launch
             val withMsg = base.withMessage(Message(Role.Assistant, text, usage = run.usage))
             if (current?.id == withMsg.id) current = withMsg
@@ -1147,7 +1126,7 @@ class ChatState(
         connectorRunning = true; connectorVia = "Skill"; connectorSkillRun = null
         scope.launch {
             runCatchingCancellable {
-                engine.run(SkillDocs.load("visa-cli"), emptyList(), goal)
+                engine.run(SkillDocs.load("visa-cli"), emptyList(), goal, DocsSkill.ALLOWED_COMMANDS)
             }.onSuccess { r ->
                 val steps = r.calls.map { PipelineStep("visa-cli", "[CLI] ${it.command}", it.result, true) }
                 connectorSkillRun = ConnectorRun(r.reply, steps, r.usage)
