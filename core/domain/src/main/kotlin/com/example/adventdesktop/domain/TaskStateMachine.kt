@@ -45,20 +45,23 @@ data class TaskContext(
     val isDone: Boolean get() = state == TaskState.DONE
     val isActive: Boolean get() = task.isNotBlank()
 
-    /** Ожидаемое действие — выводится из состояния (для статус-строки, action-бара и [renderStateBlock]). */
-    val expectedAction: String
-        get() = when {
-            isDone -> "Задача завершена"
-            awaiting == Awaiting.ANSWER -> "Ответьте на уточняющие вопросы"
-            awaiting == Awaiting.CHOICE -> "Выберите подход к решению"
-            awaiting == Awaiting.DOCUMENT -> "Приложите документ: $prompt"
-            state == TaskState.INTAKE -> "Собрать вводные по задаче"
-            state == TaskState.PLANNING -> "Предложить варианты плана"
-            state == TaskState.EXECUTION ->
-                if (total > 0) "Выполнить шаг ${step + 1} из $total: $current" else "Выполнить шаги плана"
-            state == TaskState.VALIDATION -> "Проверить результат на соответствие задаче"
-            else -> ""
-        }
+    /** Ожидаемое действие по-русски — для [renderStateBlock] (язык инструкций модели). */
+    val expectedAction: String get() = expectedAction(AppLanguage.Ru)
+
+    /** Ожидаемое действие — выводится из состояния; [language] — язык интерфейса (статус-строка, action-бар). */
+    fun expectedAction(language: AppLanguage): String = when {
+        isDone -> language.t("Задача завершена")
+        awaiting == Awaiting.ANSWER -> language.t("Ответьте на уточняющие вопросы")
+        awaiting == Awaiting.CHOICE -> language.t("Выберите подход к решению")
+        awaiting == Awaiting.DOCUMENT -> language.t("Приложите документ: {0}", prompt)
+        state == TaskState.INTAKE -> language.t("Собрать вводные по задаче")
+        state == TaskState.PLANNING -> language.t("Предложить варианты плана")
+        state == TaskState.EXECUTION ->
+            if (total > 0) language.t("Выполнить шаг {0} из {1}: {2}", step + 1, total, current)
+            else language.t("Выполнить шаги плана")
+        state == TaskState.VALIDATION -> language.t("Проверить результат на соответствие задаче")
+        else -> ""
+    }
 
     /** Блок состояния для инжекта в промпт стадийного агента — источник «продолжения без объяснений». */
     fun renderStateBlock(): String = buildString {

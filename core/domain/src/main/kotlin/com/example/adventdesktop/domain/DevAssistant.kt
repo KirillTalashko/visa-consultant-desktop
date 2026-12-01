@@ -28,6 +28,8 @@ class DevAssistant(
     private val gateway: LlmGateway,
     private val retrieveDocs: suspend (String) -> List<KnowledgeHit>,
     private val gitContext: suspend () -> String?,
+    /** Язык ответа ассистента (настройка приложения). */
+    private val language: AppLanguage = AppLanguage.current,
 ) {
 
     suspend fun help(question: String): DevHelpAnswer {
@@ -41,7 +43,7 @@ class DevAssistant(
 
         if (hits.isEmpty()) {
             return DevHelpAnswer(
-                text = NOT_IN_DOCS,
+                text = language.t(NOT_IN_DOCS),
                 sources = emptyList(),
                 branch = branch,
                 usage = null,
@@ -55,7 +57,7 @@ class DevAssistant(
         }.joinToString("\n\n")
 
         val system = buildString {
-            appendLine(SYSTEM_PROMPT)
+            appendLine(SYSTEM_PROMPT.replace("Отвечай по-русски", "Отвечай " + language.adverb))
             if (branch != null) {
                 appendLine()
                 appendLine("Текущая git-ветка проекта (получена вживую через MCP): $branch")
@@ -84,13 +86,13 @@ class DevAssistant(
         )
     }
 
-    private companion object {
+    companion object {
         const val NOT_IN_DOCS =
             "В документации проекта я этого не нашёл — отвечать общими знаниями не буду, чтобы не выдумать.\n" +
                 "Попробуйте переформулировать вопрос или спросите про то, что описано в README / `.claude/*.md` " +
                 "(архитектура, память, контекст, MCP, RAG, инварианты, конвенции)."
 
-        val SYSTEM_PROMPT = """
+        private val SYSTEM_PROMPT = """
             Ты — ассистент разработчика КОНКРЕТНОГО проекта: desktop-приложение «Визовый специалист»
             (Kotlin/JVM + Compose for Desktop, Clean Architecture).
 

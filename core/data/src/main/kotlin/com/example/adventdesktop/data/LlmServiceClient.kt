@@ -50,7 +50,7 @@ class LlmServiceClient(baseUrl: String, private val token: String?) {
         } catch (e: CancellationException) {
             throw e   // отмена запроса — не «сетевая ошибка», пробрасываем
         } catch (e: Exception) {
-            ServiceCall(0, "ошибка сети: ${e.message}", System.currentTimeMillis() - start)
+            ServiceCall(0, dataText("ошибка сети: {0}", e.message), System.currentTimeMillis() - start)
         }
     }
 

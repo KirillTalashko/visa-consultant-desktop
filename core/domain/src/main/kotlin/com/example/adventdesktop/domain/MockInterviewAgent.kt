@@ -5,7 +5,7 @@ package com.example.adventdesktop.domain
  * (по одному вопросу за раз) и по запросу даёт оценку готовности. Это side-сессия — она НЕ меняет
  * состояние задачи; основной автомат остаётся на своём шаге.
  */
-class MockInterviewAgent(private val gateway: LlmGateway) {
+class MockInterviewAgent(private val gateway: LlmGateway, private val language: AppLanguage = AppLanguage.Ru) {
 
     /** Очередной вопрос офицера по текущей истории собеседования (пустая история → первый вопрос). */
     suspend fun turn(task: String, history: List<Message>): GatewayResponse =
@@ -13,18 +13,18 @@ class MockInterviewAgent(private val gateway: LlmGateway) {
 
     /** Завершить собеседование и дать оценку готовности. */
     suspend fun evaluate(task: String, history: List<Message>): GatewayResponse =
-        gateway.complete(listOf(Message(Role.System, interviewer(task))) + history + Message(Role.User, EVAL))
+        gateway.complete(listOf(Message(Role.System, interviewer(task))) + history + Message(Role.User, eval()))
 
     private fun interviewer(task: String): String =
         "Ты — визовый офицер консульства, проводишь ПРОБНОЕ собеседование, чтобы потренировать заявителя. " +
             "Контекст задачи пользователя: «$task». Веди собеседование вживую: задавай по ОДНОМУ вопросу за раз " +
             "(типичные вопросы консула: цель и сроки поездки, финансирование, связи с родиной, маршрут и брони, " +
             "место работы/учёбы). Коротко реагируй на ответ и задавай следующий вопрос. Всего 5–6 вопросов, затем " +
-            "напиши, что собеседование можно завершить и получить оценку. Пиши по-русски, естественно и по делу."
+            "напиши, что собеседование можно завершить и получить оценку. Пиши ${language.adverb}, естественно и по делу."
 
-    private companion object {
-        const val EVAL = "Заверши пробное собеседование и дай оценку: вердикт готовности " +
+    /** Язык оценки — переменная ([AppLanguage.adverb]), как и язык самого собеседования. */
+    private fun eval(): String =
+        "Заверши пробное собеседование и дай оценку: вердикт готовности " +
             "(Готов / Есть пробелы / Не готов), 2–3 сильные и 2–3 слабые стороны ответов и краткий совет. " +
-            "По-русски, сжато."
-    }
+            "Пиши ${language.adverb}, сжато."
 }

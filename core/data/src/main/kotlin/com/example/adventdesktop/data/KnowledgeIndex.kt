@@ -190,7 +190,7 @@ class KnowledgeIndex(ragDir: File) {
             currentCoroutineContext().ensureActive()   // длинный прогон — уважаем отмену между вопросами
             onProgress(i + 1, qs.size)
             val ans = runCatchingCancellable { answer(gateway, embedder, q.question, useRag = true, options) }
-                .getOrElse { RagAnswer("С RAG", "(ошибка: ${it.message})", emptyList(), null, 0) }
+                .getOrElse { RagAnswer("С RAG", dataText("(ошибка: {0})", it.message), emptyList(), null, 0) }
             // Faithfulness сверяем против ИСТОЧНИКОВ ответа (полные чанки), а не одной цитаты — иначе занижаем.
             val faithful = if (ans.abstained || ans.sources.isEmpty()) null
             else runCatchingCancellable { judge.faithful(ans.text, ans.sources.map { it.text }) }.getOrNull()
@@ -212,9 +212,9 @@ class KnowledgeIndex(ragDir: File) {
             currentCoroutineContext().ensureActive()   // длинный прогон — уважаем отмену между вопросами
             onProgress(i + 1, qs.size)
             val rag = runCatchingCancellable { answer(gateway, embedder, q.question, useRag = true, options) }
-                .getOrElse { RagAnswer("С RAG", "(ошибка: ${it.message})", emptyList(), null, 0) }
+                .getOrElse { RagAnswer("С RAG", dataText("(ошибка: {0})", it.message), emptyList(), null, 0) }
             val plain = runCatchingCancellable { answer(gateway, embedder, q.question, useRag = false, options) }
-                .getOrElse { RagAnswer("Без RAG", "(ошибка: ${it.message})", emptyList(), null, 0) }
+                .getOrElse { RagAnswer("Без RAG", dataText("(ошибка: {0})", it.message), emptyList(), null, 0) }
             GoldAnswer(q, rag, plain)
         }
     }

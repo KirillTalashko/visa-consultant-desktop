@@ -9,7 +9,7 @@ data class Offer(val kind: String, val title: String)
  * интервью в консульстве. Возвращает [Offer] или null. Служебная роль (дешёвая модель); ошибка/пусто → null.
  * Предлагает — не навязывает: пользователь вправе отказаться.
  */
-class OfferAgent(private val gateway: LlmGateway) {
+class OfferAgent(private val gateway: LlmGateway, private val language: AppLanguage = AppLanguage.Ru) {
 
     suspend fun check(task: String, step: String): Offer? {
         if (step.isBlank()) return null
@@ -17,13 +17,13 @@ class OfferAgent(private val gateway: LlmGateway) {
             gateway.complete(
                 listOf(
                     Message(Role.System, SYSTEM_PROMPT),
-                    Message(Role.User, "Задача: $task\nТолько что выполненный шаг: $step")
+                    Message(Role.User, "Задача: $task\nТолько что выполненный шаг: $step\nЯзык предложения: ${language.adverb}.")
                 )
             ).text
         }.getOrNull().orEmpty()
         val line = raw.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return null
         return if (line.startsWith("INTERVIEW", ignoreCase = true)) {
-            Offer("interview", line.substringAfter(':', "").trim().ifBlank { "Хотите пройти пробное собеседование?" })
+            Offer("interview", line.substringAfter(':', "").trim().ifBlank { language.t("Хотите пройти пробное собеседование?") })
         } else null
     }
 

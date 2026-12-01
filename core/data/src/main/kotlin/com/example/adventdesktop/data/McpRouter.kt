@@ -56,7 +56,7 @@ class McpRouter(private val servers: List<Pair<String, ToolGateway>>) : ToolGate
     }
 
     private fun route(name: String): ToolGateway =
-        owner[name] ?: error("Нет сервера для инструмента «$name» (сначала вызови listTools)")
+        owner[name] ?: error(dataText("Нет сервера для инструмента «{0}» (сначала вызови listTools)", name))
 
     /** Снять префикс сервера, добавленный при коллизии имён. */
     private fun realName(name: String): String = name.substringAfter("__", name)

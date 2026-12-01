@@ -48,7 +48,6 @@ data class UserProfile(
             append("Стиль: ").append(styleHint).append('\n')
             if (formats.isNotEmpty()) append("Формат: ").append(formatHints).append('\n')
             if (constraints.isNotBlank()) append("Учитывай: ").append(constraints).append('\n')
-            append("Язык ответов: ").append(language)
         }.trim()
     }
 

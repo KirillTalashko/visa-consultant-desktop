@@ -50,13 +50,13 @@ class OllamaEmbedder(
                 setBody(OllamaEmbedRequest(model, text.ifBlank { " " }))
             }
         }.getOrElse { e ->
-            error("Ollama недоступна ($baseUrl): ${e.message}. Запусти `ollama serve` и `ollama pull $model`.")
+            error(dataText("Ollama недоступна ({0}): {1}. Запусти `ollama serve` и `ollama pull {2}`.", baseUrl, e.message, model))
         }
         if (!resp.status.isSuccess()) {
             error("Ollama ${resp.status}: ${resp.bodyAsText().take(300)}")
         }
         val body: OllamaEmbedResponse = resp.body()
-        if (body.embedding.isEmpty()) error("Ollama вернула пустой эмбеддинг для модели $model")
+        if (body.embedding.isEmpty()) error(dataText("Ollama вернула пустой эмбеддинг для модели {0}", model))
         return FloatArray(body.embedding.size) { body.embedding[it].toFloat() }
     }
 
