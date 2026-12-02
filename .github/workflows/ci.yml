@@ -124,4 +124,6 @@ jobs:
           curl -fsSLO "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
           grep linux_x64.tar.gz "gitleaks_${GITLEAKS_VERSION}_checksums.txt" | sha256sum -c -
           tar -xzf "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks
-          ./gitleaks git "$GITHUB_WORKSPACE" --redact --no-banner
+          # --verbose печатает, ГДЕ найдено (правило, файл, строка, коммит, отпечаток): без этого
+          # в логе только «leaks found: N» и чинить нечего. --redact скрывает само значение.
+          ./gitleaks git "$GITHUB_WORKSPACE" --redact --verbose --no-banner
