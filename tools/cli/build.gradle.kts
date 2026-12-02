@@ -17,6 +17,22 @@ dependencies {
     )
     // Рантайм: харнессы поднимают MCP-серверы подпроцессом по java.class.path — см. коммент в :app.
     runtimeOnly(project(":tools:mcp"))
+
+    testImplementation(kotlin("test"))
+    testImplementation(platform(libs.junit.bom))
+    testRuntimeOnly(libs.junit.platform.launcher)
+}
+
+// Тесты навыка docs запускают НАСТОЯЩИЙ visa-cli (в т.ч. подпроцессом, как приложение). CLI читает
+// ~/.adventai, поэтому домашний каталог подменяется на build/test-home — и для тестовой JVM, и для её
+// подпроцессов (JAVA_TOOL_OPTIONS наследуется). Данные пользователя тесты не видят и не трогают.
+//   Запуск: .\gradlew.bat :tools:cli:test
+val isolatedTestHome = layout.buildDirectory.dir("test-home")
+tasks.test {
+    useJUnitPlatform()
+    val home = isolatedTestHome.get().asFile
+    doFirst { home.deleteRecursively(); home.mkdirs() }
+    environment("JAVA_TOOL_OPTIONS", "-Duser.home=${home.absolutePath}")
 }
 
 // День 31: приёмка ассистента разработчика целиком (индексация доков + git через MCP + ответы).
@@ -81,6 +97,24 @@ tasks.register<JavaExec>("runAgentProbe") {
     classpath = sourceSets["main"].runtimeClasspath
     System.getProperty("out")?.let { jvmArgs("-Dout=$it") }
     jvmArgs("-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8")
+}
+
+// Навык docs, живой прогон: настоящая модель + настоящий visa-cli + синтетические PDF-ловушки (имена из имён
+// файлов, архив прошлых поездок, штамп печати вместо даты брони, инъекция в тексте документа). Домашний
+// каталог подменён песочницей; из настоящего читается только config.json (ключ и модель).
+//   Запуск: .\gradlew.bat runDocsSkillCheck [-Dmodel=deepseek-chat] [-Druns=2] [-Donly=incident,injection]
+tasks.register<JavaExec>("runDocsSkillCheck") {
+    group = "verification"
+    description = "Навык docs: живой прогон сценариев-ловушек с проверками кодом"
+    mainClass.set("com.example.adventdesktop.cli.DocsSkillCheckMainKt")
+    classpath = sourceSets["main"].runtimeClasspath
+    val sandbox = layout.buildDirectory.dir("docs-skill-check/home").get().asFile
+    doFirst { sandbox.deleteRecursively(); sandbox.mkdirs() }
+    environment("JAVA_TOOL_OPTIONS", "-Duser.home=${sandbox.absolutePath}")
+    jvmArgs("-DrealHome=${System.getProperty("user.home")}")
+    listOf("model", "runs", "only").forEach { key -> System.getProperty(key)?.let { jvmArgs("-D$key=$it") } }
+    jvmArgs("-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8")
+    isIgnoreExitValue = false
 }
 
 // День 20: standalone CLI «Визового специалиста» (Skill + CLI). Запуск: java -jar visa-cli.jar <команда>.

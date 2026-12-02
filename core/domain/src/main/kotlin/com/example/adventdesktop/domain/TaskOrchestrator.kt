@@ -41,7 +41,8 @@ fun capText(s: String, cap: Int, tail: String): String {
 class TaskOrchestrator(
     private val gateway: LlmGateway,
     private val guard: InvariantGuard? = null,
-    private val basePrompt: String = VISA_SYSTEM_PROMPT,
+    /** Свой базовый промпт (харнессы); null → [visaSystemPrompt] под [language]. */
+    basePrompt: String? = null,
     private val windowSize: Int = STAGE_WINDOW,
     private val tools: ToolGateway? = null,
     /** Досмотр исходящих tool-calls ПЕРЕД исполнением (защита от «логических бомб»). null = без досмотра. */
@@ -64,7 +65,15 @@ class TaskOrchestrator(
      * Аддитивно к MCP: RAG — внутренние документы с цитатами, MCP ([СПРАВКА]) — живые офиц. ссылки. null = выкл.
      */
     private val retriever: KnowledgeRetriever? = null,
+    /**
+     * Язык ответа по умолчанию (настройка приложения). Уходит переменной в базовый промпт и напоминанием в
+     * конец каждой стадийной инструкции; на нём же пишутся готовые реплики оркестратора (разворот, план,
+     * следы инструментов). Роли и инструкции остаются на русском — это язык инструкций, а не ответа.
+     */
+    private val language: AppLanguage = AppLanguage.Ru,
 ) {
+    private val basePrompt: String = basePrompt ?: visaSystemPrompt(language)
+
     /** Активные инварианты аккаунта (День 14) — инжектятся во все стадийные запросы. Обновляет [ChatState]. */
     var invariants: List<Invariant> = emptyList()
 
@@ -101,7 +110,7 @@ class TaskOrchestrator(
         // Разворот посреди кейса (страна/цель сменились при готовом плане) → подтверждение, не молча.
         if (ctx0.plan.isNotEmpty() && updatedCase.isPivotFrom(ctx0.caseFile)) {
             val to = updatedCase.destination.ifBlank { updatedCase.purpose }
-            val q = "Вы переключаетесь на «$to»? Это новый кейс — ответьте «да», и я начну заново (текущий план сбросится), или «нет», чтобы продолжить текущий."
+            val q = language.t("Вы переключаетесь на «{0}»? Это новый кейс — ответьте «да», и я начну заново (текущий план сбросится), или «нет», чтобы продолжить текущий.", to)
             return@runCatchingCancellable TaskStep(AgentReply(q, null), ctx0.copy(awaiting = Awaiting.ANSWER, prompt = q, pivotTo = to))
         }
         // Гражданство — устойчивый признак личности: если пользователь не назвал его в диалоге, засеваем из
@@ -172,18 +181,21 @@ class TaskOrchestrator(
     /** Подтверждение разворота: «да» → новый кейс под [TaskContext.pivotTo]; «нет» → прежний кейс. */
     private fun resolvePivot(ctx: TaskContext, history: List<Message>): TaskStep {
         val ans = history.lastOrNull { it.role == Role.User }?.text?.trim()?.lowercase().orEmpty()
-        val yes = PIVOT_YES.any { ans.contains(it) }
-        val no = PIVOT_NO.any { ans.contains(it) }
+        // Русские основы ищем подстрокой (склонения), короткие латинские слова — целым словом: иначе
+        // «no» нашлось бы внутри «know»/«now», а «si» — внутри «visit».
+        val words = ans.split(Regex("[^\\p{L}]+")).filter { it.isNotEmpty() }.toSet()
+        val yes = PIVOT_YES.any { ans.contains(it) } || words.any { it in PIVOT_YES_WORDS }
+        val no = PIVOT_NO.any { ans.contains(it) } || words.any { it in PIVOT_NO_WORDS }
         return when {
-            no && !yes -> TaskStep(AgentReply("Хорошо, продолжаем текущий кейс.", null), ctx.copy(pivotTo = "", awaiting = Awaiting.NONE, prompt = ""))
+            no && !yes -> TaskStep(AgentReply(language.t("Хорошо, продолжаем текущий кейс."), null), ctx.copy(pivotTo = "", awaiting = Awaiting.NONE, prompt = ""))
             yes -> {
-                val fresh = TaskContext(task = "Виза: ${ctx.pivotTo}", caseFile = CaseFile(destination = ctx.pivotTo, citizenship = ctx.caseFile.citizenship))
+                val fresh = TaskContext(task = language.t("Виза: {0}", ctx.pivotTo), caseFile = CaseFile(destination = ctx.pivotTo, citizenship = ctx.caseFile.citizenship))
                 TaskStep(
-                    AgentReply("Понял, начинаем новый кейс по направлению «${ctx.pivotTo}». Подскажите цель поездки и ориентир по датам — и я подберу требования.", null),
-                    fresh.copy(awaiting = Awaiting.ANSWER, prompt = "Цель поездки и ориентир по датам?"),
+                    AgentReply(language.t("Понял, начинаем новый кейс по направлению «{0}». Подскажите цель поездки и ориентир по датам — и я подберу требования.", ctx.pivotTo), null),
+                    fresh.copy(awaiting = Awaiting.ANSWER, prompt = language.t("Цель поездки и ориентир по датам?")),
                 )
             }
-            else -> TaskStep(AgentReply("Уточните, пожалуйста: начинаем новый кейс по «${ctx.pivotTo}»? Ответьте «да» или «нет».", null), ctx)
+            else -> TaskStep(AgentReply(language.t("Уточните, пожалуйста: начинаем новый кейс по «{0}»? Ответьте «да» или «нет».", ctx.pivotTo), null), ctx)
         }
     }
 
@@ -193,7 +205,7 @@ class TaskOrchestrator(
         val resp = call(PLANNER_OPTIONS, ctx, history, profile, "Предложи 4 разных подхода. Верни блок [OPTIONS]…[/OPTIONS].", roleId = TunableRole.PLANNER.id, params = LlmParams(temperature = TEMP_CREATIVE))
         val options = parseList(resp.text, "OPTIONS")
         val next = if (options.size < 2) ctx   // не распознано — остаёмся, можно повторить
-        else ctx.copy(options = options, awaiting = Awaiting.CHOICE, prompt = "Выберите подход к решению")
+        else ctx.copy(options = options, awaiting = Awaiting.CHOICE, prompt = language.t("Выберите подход к решению"))
         TaskStep(AgentReply(clean(resp.text), resp.usage), next)
     }
 
@@ -207,9 +219,10 @@ class TaskOrchestrator(
             .transitionTo(TaskState.EXECUTION)
         // Показываем план явно (а не вырезанный [PLAN]-блок) — это чекпоинт перед выполнением.
         val text = buildString {
-            append("План готов — ").append(plan.size).append(" шаг(ов):\n")
+            val steps = DOMAIN_STRINGS.plural(language, plan.size, "шаг", "шага", "шагов")
+            append(language.t("План готов — {0} {1}:", plan.size, steps)).append('\n')
             plan.forEachIndexed { i, s -> append(i + 1).append(". ").append(s).append('\n') }
-            append("\nНачнём по шагам — подтверждайте каждый.")
+            append('\n').append(language.t("Начнём по шагам — подтверждайте каждый."))
         }
         TaskStep(AgentReply(text, resp.usage), next)
     }
@@ -246,10 +259,10 @@ class TaskOrchestrator(
         // VALIDATION попало СОДЕРЖАНИЕ. Совсем пусто → шаг не завершён, не продвигаем (не штампуем DONE).
         val result: String = parseTagged(resp.text, "STEP_RESULT")
             ?: clean(resp.text).ifBlank { null }
-            ?: return TaskStep(AgentReply(withTrace(resp, ctx.docs), resp.usage, hits), ctx.copy(note = "шаг не завершён результатом — повторите", awaiting = Awaiting.NONE))
+            ?: return TaskStep(AgentReply(withTrace(resp, ctx.docs), resp.usage, hits), ctx.copy(note = language.t("шаг не завершён результатом — повторите"), awaiting = Awaiting.NONE))
         // Документы НЕ блокируют: нужный файл уходит в «понадобится позже», шаг всегда продвигается (#3, #4).
         val advanced = ctx.copy(
-            done = ctx.done + "Шаг ${ctx.step + 1}: $result",
+            done = ctx.done + language.t("Шаг {0}: {1}", ctx.step + 1, result),
             pending = addPending(ctx.pending, needDoc), step = ctx.step + 1, awaiting = Awaiting.NONE, prompt = ""
         )
         val next = if (advanced.total > 0 && advanced.step >= advanced.total) advanced.transitionTo(TaskState.VALIDATION) else advanced
@@ -300,7 +313,7 @@ class TaskOrchestrator(
                         append("\n\n").append(state)
                     }
                     val msgs = listOf(Message(Role.System, sys)) + history.takeLast(windowSize) +
-                        Message(Role.User, "Проверь результат СТРОГО со своего ракурса. Недостающие документы пользователя (приложит позже) — НЕ повод для revise. Заверши строкой [VERDICT] pass | revise: <что доработать>.")
+                        Message(Role.User, "Проверь результат СТРОГО со своего ракурса. Недостающие документы пользователя (приложит позже) — НЕ повод для revise. Заверши строкой [VERDICT] pass | revise: <что доработать>." + language.replyReminder())
                     val text = runCatchingCancellable { gw.complete(msgs, params = LlmParams(temperature = TEMP_PRECISE)) }.getOrNull()?.text.orEmpty()
                     parseTagged(text, "VERDICT").orEmpty()
                 }
@@ -310,9 +323,9 @@ class TaskOrchestrator(
             .map { it.substringAfter(':', "").trim() }.filter { it.isNotEmpty() }
         val merged = if (revises.isNotEmpty()) "revise: " + revises.joinToString("; ").take(600) else "pass"
         val display = if (revises.isEmpty())
-            "Консилиум из ${verdicts.size} проверяющих: разногласий нет, проверка пройдена."
+            language.t("Консилиум из {0} проверяющих: разногласий нет, проверка пройдена.", verdicts.size)
         else
-            "Консилиум из ${verdicts.size} проверяющих: ${revises.size} за доработку.\n• " + revises.joinToString("\n• ")
+            language.t("Консилиум из {0} проверяющих: {1} за доработку.", verdicts.size, revises.size) + "\n• " + revises.joinToString("\n• ")
         return applyVerdict(ctx, merged, display, null)
     }
 
@@ -379,16 +392,19 @@ class TaskOrchestrator(
                 val cit = arg("citizenship")
                 val tail = buildString {
                     if (head.isNotBlank()) append(head)
-                    if (cit.isNotBlank()) append(if (isEmpty()) "гражданство $cit" else " · гражданство $cit")
+                    if (cit.isNotBlank()) {
+                        if (isNotEmpty()) append(" · ")
+                        append(language.t("гражданство {0}", cit))
+                    }
                 }
-                if (tail.isBlank()) "🔎 Сверяю актуальные визовые требования по официальным источникам…"
-                else "🔎 Сверяю актуальные требования: $tail"
+                if (tail.isBlank()) language.t("🔎 Сверяю актуальные визовые требования по официальным источникам…")
+                else language.t("🔎 Сверяю актуальные требования: {0}", tail)
             }
-            "get_visa_digest" -> "📰 Смотрю свежий визовый дайджест…"
-            "list_digest_countries" -> "📋 Проверяю страны в дайджесте…"
+            "get_visa_digest" -> language.t("📰 Смотрю свежий визовый дайджест…")
+            "list_digest_countries" -> language.t("📋 Проверяю страны в дайджесте…")
             "add_digest_country" -> arg("country").ifBlank { arg("destination") }
-                .let { if (it.isBlank()) "➕ Добавляю страну в дайджест…" else "➕ Добавляю в дайджест: $it" }
-            else -> "🔧 Обращаюсь к сервису данных…"
+                .let { if (it.isBlank()) language.t("➕ Добавляю страну в дайджест…") else language.t("➕ Добавляю в дайджест: {0}", it) }
+            else -> language.t("🔧 Обращаюсь к сервису данных…")
         }
     }
 
@@ -405,8 +421,9 @@ class TaskOrchestrator(
             if (!line.trimStart().startsWith("-")) return@joinToString line   // только пункты чек-листа
             val sep = line.lastIndexOf(';')
             if (sep < 0) return@joinToString line
-            val status = line.substring(sep + 1).trim().lowercase()
-            if (!status.startsWith("загруж") && !status.startsWith("провер")) return@joinToString line
+            // Канон: при ответе не по-русски модель может перевести статус («uploaded», «subido»).
+            val status = canonicalChecklistStatus(line.substring(sep + 1))
+            if (status != "загружен" && status != "проверен") return@joinToString line
             val label = line.substring(0, sep).removePrefix("-").trim().lowercase()
             val backed = docKeys.any { k -> label.contains(k) || k.contains(label) }
             if (backed) line else line.substring(0, sep) + "; нужен"
@@ -515,7 +532,9 @@ class TaskOrchestrator(
         val messages = buildList {
             add(Message(Role.System, system))
             addAll(win.history)
-            add(Message(Role.User, instruction))
+            // Инструкция стадии идёт репликой на русском — для других языков дописываем напоминание в хвост,
+            // иначе модель принимает её за «пользователь пишет по-русски» и отвечает по-русски.
+            add(Message(Role.User, instruction + language.replyReminder()))
         }
         // Фаза 2: на «отвечающих» стадиях даём модели MCP-инструменты; tool-loop ведёт LlmClient.
         // Тулы пайплайна (День 19, visa_search/visa_summarize/save_report) — НЕ для основного агента: у него
@@ -552,7 +571,7 @@ class TaskOrchestrator(
         return resp
     }
 
-    private fun guardFix(violation: String): String = guardReprompt(violation, taskRequest = true)
+    private fun guardFix(violation: String): String = guardReprompt(violation, taskRequest = true, language = language)
 
     // --- разбор сигналов и очистка текста ---
 
@@ -626,8 +645,12 @@ class TaskOrchestrator(
         val CONTROL_TAGS = listOf("[SIMPLE]", "[READY]", "[ASK]", "[NEED_DOC]", "[STEP_RESULT]", "[VERDICT]", "[PIVOT]")
 
         /** Слова подтверждения/отказа разворота (разбор «да/нет» кодом). */
-        val PIVOT_YES = listOf("да", "давай", "ага", "верно", "начин", "новый", "сброс", "переключ", "хочу друг", "ok", "ок", "yes")
-        val PIVOT_NO = listOf("нет", "не надо", "не меняй", "оставь", "продолж", "верни", "тек", "no")
+        val PIVOT_YES = listOf("да", "давай", "ага", "верно", "начин", "новый", "сброс", "переключ", "хочу друг", "ок")
+        val PIVOT_NO = listOf("нет", "не надо", "не меняй", "оставь", "продолж", "верни", "тек")
+
+        /** То же по-английски и по-испански — целыми словами (см. [resolvePivot]). */
+        val PIVOT_YES_WORDS = setOf("ok", "okay", "yes", "yep", "yeah", "sure", "switch", "restart", "sí", "si", "claro", "vale", "dale", "cambia", "cambiar")
+        val PIVOT_NO_WORDS = setOf("no", "nope", "keep", "continue", "stay", "sigue", "seguir", "continúa", "continua", "continuar", "mantén", "manten")
 
         /** Дирижёрский преамбул — единые правила для ВСЕХ ролей оркестра (инжектится перед ролью). */
         const val CONDUCTOR = "[ОРКЕСТР — общие правила для всех ролей]\n" +

@@ -35,8 +35,9 @@ composition root, `:tools:{cli,mcp,service}` — отдельные деплой
 - **Files.kt** — `FileStore` (тонкая обёртка над `java.io.File`), `appHomeDir()` = `~/.adventai`.
 
 ### `ui/` — Compose
-- **Theme.kt** — `AdventTheme` (Material3 light), палитра в духе Claude Code (`AppColors.accent` = `#2F6BED`,
-  тёмный primary), `StatusColors` для статусов документов.
+- **Theme.kt** — `AdventTheme` (светлая и тёмная схемы), палитра «бумага + синий акцент» (`AppColors.accent` = `#2F6BED`,
+  тёмный primary), `StatusColors` для статусов документов. Рядом: `Type.kt` (шрифты), `Dimens.kt`/`Layout.kt` (размеры).
+- **Controls.kt** — UI-атомы: кнопки трёх рангов, `AppField`, `AppMenu`/`AppMenuItem`, `InitialAvatar`.
 - **ChatState.kt** — держатель состояния (Compose `mutableStateOf`) + оркестратор: `send()`, `newConversation()`,
   `open()`, `deleteConversation()`, `chooseModel()`, `chooseMode()`, `saveConfig()`, доступ к памяти; `sessionTokens`/`sessionCost`.
   Первое сообщение пользователя задаёт заголовок диалога.

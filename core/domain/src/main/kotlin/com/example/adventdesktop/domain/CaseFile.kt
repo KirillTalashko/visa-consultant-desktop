@@ -77,14 +77,27 @@ data class CaseFile(
         value.trim().takeIf { has(it) }?.let { "- $label: $it" }
 
     private companion object {
-        val LONG_STAY = listOf("работ", "учеб", "учёб", "студен", "внж", "пмж", "blue card", "голуб", "воссоедин", "national", "тип d", "(d)")
+        val LONG_STAY = listOf(
+            "работ", "учеб", "учёб", "студен", "внж", "пмж", "blue card", "голуб", "воссоедин", "national", "тип d", "(d)",
+            // Значения досье приходят на языке пользователя — те же цели по-английски и по-испански.
+            "work", "employ", "study", "student", "residence", "reunif", "type d",
+            "trabaj", "estudi", "residencia", "reagrup", "tipo d",
+        )
 
         /** Значение «есть и осмысленно» (не пусто, не «не указано/—/плейсхолдер»). */
         fun has(s: String): Boolean {
             val t = s.trim().lowercase()
-            if (t.isEmpty() || t == "—" || t == "-" || t == "…" || t == "..." || t == "нет" || t.startsWith("<")) return false
-            return !(t.startsWith("не указан") || t.startsWith("не уточн") || t.startsWith("неизвест") || t.startsWith("не выяс"))
+            if (t.isEmpty() || t in EMPTY_VALUES || t.startsWith("<")) return false
+            return EMPTY_PREFIXES.none { t.startsWith(it) }
         }
+
+        /** Значения-пустышки и их префиксы (ru / en / es): модель пишет их вместо того, чтобы пропустить поле. */
+        val EMPTY_VALUES = setOf("—", "-", "…", "...", "нет", "no", "none", "n/a", "ninguno", "ninguna")
+        val EMPTY_PREFIXES = listOf(
+            "не указан", "не уточн", "неизвест", "не выяс",
+            "not specified", "not provided", "not mentioned", "unknown", "unspecified",
+            "no especificad", "no indicad", "no mencionad", "desconocid", "sin especificar",
+        )
 
         fun pick(old: String, new: String): String = if (has(new)) new.trim() else old
     }

@@ -1,5 +1,8 @@
 package com.example.adventdesktop.domain.rag
 
+import com.example.adventdesktop.domain.AppLanguage
+import com.example.adventdesktop.domain.t
+
 import com.example.adventdesktop.domain.LlmGateway
 import com.example.adventdesktop.domain.LlmParams
 import com.example.adventdesktop.domain.Message
@@ -55,7 +58,14 @@ private val REFUSAL_RE = Regex(
         "|не\\s+содерж\\p{L}+\\s+(данн\\p{L}+|информаци\\p{L}+|сведени\\p{L}+)" +  // «(контекст) не содержит данных»
         "|в\\s+баз\\p{L}+\\s+знаний\\s+нет" +                       // «в базе знаний нет …»
         "|по\\s+этому\\s+вопросу\\s+нет" +                          // «по этому вопросу нет …»
-        "|не\\s+знаю",                                              // явный режим «не знаю» (День 24)
+        "|не\\s+знаю" +                                             // явный режим «не знаю» (День 24)
+        // Те же мета-фразы по-английски и по-испански: ответ идёт на языке приложения.
+        "|\\b(do\\s+not|don['’]t)\\s+know\\b" +
+        "|\\bno\\s+(data|information)\\b" +
+        "|\\b(not|nothing)\\s+(found\\s+)?in\\s+(the|our)\\s+(knowledge\\s+base|context)" +
+        "|\\bno\\s+(lo\\s+)?sé\\b" +
+        "|\\bno\\s+hay\\s+(datos|información)" +
+        "|\\bno\\s+(contiene|dispongo\\s+de)\\s+(datos|información)",
 )
 
 /**
@@ -71,7 +81,11 @@ fun ragLooksLikeRefusal(text: String): Boolean = REFUSAL_RE.containsMatchIn(text
  * чанков + режим [abstain] («не знаю» при слабом контексте — включается вызывающим, когда фильтр по порогу
  * оставил пусто). Домен знает только порт [LlmGateway]; поиск чанков ([Scored]) делает вызывающий.
  */
-class RagAnswerer(private val gateway: LlmGateway) {
+class RagAnswerer(
+    private val gateway: LlmGateway,
+    /** Язык ответа: и «с RAG», и «без RAG» отвечают на нём, иначе сравнение в панели уезжает на русский. */
+    private val language: AppLanguage = AppLanguage.current,
+) {
 
     suspend fun withContext(
         question: String,
@@ -94,7 +108,7 @@ class RagAnswerer(private val gateway: LlmGateway) {
                 s.chunk.text.trim().take(CHUNK_CAP)
         }.joinToString("\n\n")
         val user = "[КОНТЕКСТ]\n$context\n\n[ВОПРОС]\n$question"
-        val resp = gateway.complete(listOf(Message(Role.System, RAG_SYSTEM), Message(Role.User, user)), params = params)
+        val resp = gateway.complete(listOf(Message(Role.System, RAG_SYSTEM + language.adverb + "."), Message(Role.User, user)), params = params)
         return RagAnswer("С RAG", resp.text.trim(), sources, resp.usage, context.length, citations)
     }
 
@@ -104,8 +118,7 @@ class RagAnswerer(private val gateway: LlmGateway) {
      */
     fun abstain(question: String): RagAnswer = RagAnswer(
         mode = "С RAG",
-        text = "Не знаю: в базе знаний нет достаточно релевантной информации по этому вопросу. " +
-            "Уточните, пожалуйста — укажите страну, тип визы или конкретный шаг, и я поищу точнее.",
+        text = language.t(ABSTAIN_TEXT),
         sources = emptyList(),
         usage = null,
         contextChars = 0,
@@ -114,7 +127,7 @@ class RagAnswerer(private val gateway: LlmGateway) {
     )
 
     suspend fun plain(question: String, params: LlmParams = LlmParams(temperature = 0.2)): RagAnswer {
-        val resp = gateway.complete(listOf(Message(Role.System, PLAIN_SYSTEM), Message(Role.User, question)), params = params)
+        val resp = gateway.complete(listOf(Message(Role.System, PLAIN_SYSTEM + language.adverb + "."), Message(Role.User, question)), params = params)
         return RagAnswer("Без RAG", resp.text.trim(), emptyList(), resp.usage, 0)
     }
 
@@ -155,6 +168,7 @@ class RagAnswerer(private val gateway: LlmGateway) {
         /**
          * Промпт «с RAG» (День 24): отвечать строго по контексту, ссылаться на номера [n], честно признавать
          * отсутствие данных. Цитаты и список источников формируются кодом детерминированно (не парсим LLM).
+         * Промпт обрывается на «пиши » — язык ответа дописывает вызывающий ([AppLanguage.adverb]).
          */
         const val RAG_SYSTEM =
             "Ты — визовый консультант. Отвечай на вопрос ТОЛЬКО на основе фрагментов из блока [КОНТЕКСТ] ниже " +
@@ -163,9 +177,13 @@ class RagAnswerer(private val gateway: LlmGateway) {
                 "вопросу» и НЕ придумывай факты.\n" +
                 "• Опирайся на конкретные фрагменты и ссылайся на их номера в тексте: [1], [2].\n" +
                 "• Не добавляй фактов, которых нет в контексте.\n" +
-                "• Отвечай кратко и по делу, на русском."
+                "• Отвечай кратко и по делу, пиши "
 
         /** Промпт «без RAG»: обычный ответ из общих знаний модели (для контраста). */
-        const val PLAIN_SYSTEM = "Ты — визовый консультант. Ответь на вопрос пользователя кратко и по делу, на русском."
+        const val PLAIN_SYSTEM = "Ты — визовый консультант. Ответь на вопрос пользователя кратко и по делу, пиши "
+
+        /** Детерминированный текст режима «не знаю» — переводится каталогом, LLM не зовём. */
+        const val ABSTAIN_TEXT = "Не знаю: в базе знаний нет достаточно релевантной информации по этому вопросу. " +
+            "Уточните, пожалуйста — укажите страну, тип визы или конкретный шаг, и я поищу точнее."
     }
 }

@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>LongMethod:AgentProbeMain.kt$fun main()</ID>
+    <ID>LongMethod:AgentProbeMain.kt$private suspend fun runScenario(orch: TaskOrchestrator, sc: Scenario, log: (String) -> Unit): String</ID>
+    <ID>LongMethod:DevHelpMain.kt$fun main(args: Array&lt;String>)</ID>
+    <ID>LongMethod:MemoryModeCheckMain.kt$fun main()</ID>
+    <ID>LongMethod:TaskFlowCheckMain.kt$fun main()</ID>
+  </CurrentIssues>
+</SmellBaseline>

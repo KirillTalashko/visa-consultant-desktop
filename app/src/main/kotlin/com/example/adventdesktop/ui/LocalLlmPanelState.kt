@@ -3,13 +3,13 @@ package com.example.adventdesktop.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.example.adventdesktop.data.LOCAL_LLM_SAMPLES
-import com.example.adventdesktop.data.LOCAL_LLM_SYSTEM
+import com.example.adventdesktop.data.localLlmSamples
+import com.example.adventdesktop.data.localLlmSystem
 import com.example.adventdesktop.data.LlmSample
 import com.example.adventdesktop.data.LocalLlmClient
 import com.example.adventdesktop.data.LocalRun
 import com.example.adventdesktop.data.LocalTuning
-import com.example.adventdesktop.data.OPT_TASK_PROMPT
+import com.example.adventdesktop.data.optTaskPrompt
 import com.example.adventdesktop.data.fetchOllamaModels
 import com.example.adventdesktop.domain.LlmParams
 import com.example.adventdesktop.domain.Message
@@ -45,7 +45,7 @@ class LocalLlmPanelState(private val scope: CoroutineScope) {
     /** Установленные в Ollama модели (для выпадашки выбора); заполняется при открытии панели. */
     var localLlmModels by mutableStateOf<List<String>>(emptyList())
         private set
-    var localLlmPrompt by mutableStateOf("Кратко: что такое шенгенская виза?")
+    var localLlmPrompt by exampleText("Кратко: что такое шенгенская виза?")
     var localLlmRunning by mutableStateOf(false)
         private set
     var localLlmNote by mutableStateOf<String?>(null)
@@ -70,13 +70,13 @@ class LocalLlmPanelState(private val scope: CoroutineScope) {
     fun localLlmAsk() {
         val prompt = localLlmPrompt.trim()
         if (prompt.isEmpty() || localLlmRunning) return
-        runLocalLlm(listOf(LlmSample("свой запрос", prompt)))
+        runLocalLlm(listOf(LlmSample(tr("свой запрос"), prompt)))
     }
 
     /** Прогнать 3 контрольных запроса разной сложности ([LOCAL_LLM_SAMPLES]). */
     fun localLlmRunSamples() {
         if (localLlmRunning) return
-        runLocalLlm(LOCAL_LLM_SAMPLES)
+        runLocalLlm(localLlmSamples())
     }
 
     private fun runLocalLlm(samples: List<LlmSample>) {
@@ -91,7 +91,7 @@ class LocalLlmPanelState(private val scope: CoroutineScope) {
                 val start = System.currentTimeMillis()
                 val r = runCatchingCancellable {
                     client.complete(
-                        listOf(Message(Role.System, LOCAL_LLM_SYSTEM), Message(Role.User, s.prompt)),
+                        listOf(Message(Role.System, localLlmSystem()), Message(Role.User, s.prompt)),
                         params = LlmParams(temperature = 0.3),
                     )
                 }
@@ -100,13 +100,13 @@ class LocalLlmPanelState(private val scope: CoroutineScope) {
                     val u = resp.usage
                     acc.add(LocalLlmResult(s.level, s.prompt, resp.text, ms, u?.prompt ?: 0, u?.completion ?: 0, u?.total ?: 0))
                 }.onFailure { e ->
-                    acc.add(LocalLlmResult(s.level, s.prompt, e.message ?: "ошибка", ms, 0, 0, 0, error = true))
+                    acc.add(LocalLlmResult(s.level, s.prompt, e.message ?: tr("ошибка"), ms, 0, 0, 0, error = true))
                 }
                 localLlmResults = acc.toList()   // прогрессивно показываем по мере ответов
             }
             runCatchingCancellable { client.close() }
             if (acc.isNotEmpty() && acc.all { it.error }) {
-                localLlmNote = "Локальная модель недоступна. Запусти `ollama serve` и `ollama pull $model`."
+                localLlmNote = tr("Локальная модель недоступна. Запусти `ollama serve` и `ollama pull {0}`.", model)
             }
             localLlmRunning = false
         }
@@ -121,10 +121,8 @@ class LocalLlmPanelState(private val scope: CoroutineScope) {
     var optAfter by mutableStateOf<LocalRun?>(null)
         private set
     var optModel by mutableStateOf(LocalLlmClient.DEFAULT_MODEL)
-    var optTask by mutableStateOf(
-        "Гражданин РФ едет в Германию на 7 дней с целью туризма. Какие ключевые документы нужны на шенгенскую визу?"
-    )
-    var optSystem by mutableStateOf(OPT_TASK_PROMPT)
+    var optTask by exampleText("Гражданин РФ едет в Германию на 7 дней с целью туризма. Какие ключевые документы нужны на шенгенскую визу?")
+    var optSystem by ExampleText { optTaskPrompt(I18n.language) }
     var optTemperature by mutableStateOf(0.2f)
     var optMaxTokens by mutableStateOf("256")
     var optNumCtx by mutableStateOf("4096")
@@ -154,7 +152,7 @@ class LocalLlmPanelState(private val scope: CoroutineScope) {
                         numCtx = optNumCtx.toIntOrNull(),
                     ),
                 )
-            }.onFailure { localLlmNote = "Ошибка оптимизации: ${it.message}" }
+            }.onFailure { localLlmNote = tr("Ошибка оптимизации: {0}", it.message) }
             runCatchingCancellable { client.close() }
             optRunning = false
         }

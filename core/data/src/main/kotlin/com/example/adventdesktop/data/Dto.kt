@@ -125,6 +125,8 @@ internal data class AppConfigDto(
     // Режим управления контекстом (селектор «Память» в композере). Строкой, а не ordinal: переживает
     // перестановку значений enum. Пусто/неизвестное → auto (сегодняшнее поведение).
     val memoryMode: String = "auto",
+    // Язык интерфейса и ответов агента: код ru / en / es. Пусто/неизвестное → ru (как было до настройки).
+    val language: String = "ru",
 )
 
 // --- мапперы DTO <-> domain ---
@@ -186,7 +188,6 @@ internal data class ProfileDto(
     val tone: String = "Friendly",
     val formats: List<String> = emptyList(),
     val constraints: String = "",
-    val language: String = "Русский"
 )
 
 internal fun ProfileDto.toDomain() = UserProfile(
@@ -196,12 +197,11 @@ internal fun ProfileDto.toDomain() = UserProfile(
     tone = Tone.entries.firstOrNull { it.name == tone } ?: Tone.Friendly,
     formats = formats.mapNotNull { n -> FormatPref.entries.firstOrNull { it.name == n } }.toSet(),
     constraints = constraints,
-    language = language
 )
 
 internal fun UserProfile.toDto() = ProfileDto(
     name = name, about = about, length = length.name, tone = tone.name,
-    formats = formats.map { it.name }, constraints = constraints, language = language
+    formats = formats.map { it.name }, constraints = constraints
 )
 
 // --- Аккаунты (Day 12) ---

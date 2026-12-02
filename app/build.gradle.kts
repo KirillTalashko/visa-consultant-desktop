@@ -35,6 +35,9 @@ dependencies {
 //   Запуск: .\gradlew.bat test
 tasks.test {
     useJUnitPlatform()
+    // Снимки экранов (UiSnapshotTest) включаются переменной окружения, а Gradle её входом задачи не
+    // считает: без этой строки повторный запуск при тех же исходниках был бы UP-TO-DATE и ничего не рисовал.
+    outputs.upToDateWhen { System.getenv("UI_SNAPSHOTS") == null }
 }
 
 compose.desktop {
@@ -44,8 +47,11 @@ compose.desktop {
             // .exe/.msi требуют WiX; для запуска без установщика используем app-image (createDistributable).
             targetFormats(TargetFormat.Exe, TargetFormat.Msi)
             packageName = "AdventAI"
-            packageVersion = "1.0.0"
-            description = "AdventAI — визовый специалист (desktop)"
+            // Релизный workflow передаёт версию из тега: -PappVersion=1.2.3 (MSI принимает только числа).
+            packageVersion = (findProperty("appVersion") as String?)?.takeIf { it.isNotBlank() } ?: "1.0.0"
+            // Только ASCII: таблицы MSI собираются в кодовой странице 1252, кириллица здесь роняет
+            // WiX (light.exe, LGHT0311) и установщик не собирается вовсе.
+            description = "AdventAI - visa specialist (desktop)"
             vendor = "AdventAI"
             windows {
                 iconFile.set(project.file("icon.ico"))

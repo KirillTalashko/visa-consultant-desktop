@@ -222,7 +222,9 @@ data class Assembled(
 class ContextAssembler(
     gateway: LlmGateway,
     private val systemPrompt: String,
-    private val windowSize: Int = 12
+    private val windowSize: Int = 12,
+    /** Хвост system-блока (напоминание о языке ответа) — после всех блоков памяти; пусто = ничего. */
+    private val systemSuffix: String = "",
 ) {
     private val planner = MemoryPlanner(gateway)
 
@@ -266,6 +268,7 @@ class ContextAssembler(
         // блоками; локальный уровень — это последние N реплик, которые идут как есть после system.
         val levels = renderMemoryLevels(strategic, tactical)
         if (levels.isNotEmpty()) append("\n\n").append(levels)
+        append(systemSuffix)
     }.trim()
 
     private fun system(text: String) = Message(Role.System, text)

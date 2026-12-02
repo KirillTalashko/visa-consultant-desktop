@@ -1,5 +1,8 @@
 package com.example.adventdesktop.data
 
+import com.example.adventdesktop.domain.AppLanguage
+import com.example.adventdesktop.domain.text
+
 import com.example.adventdesktop.domain.GatewayResponse
 import com.example.adventdesktop.domain.LlmGateway
 import com.example.adventdesktop.domain.LlmParams
@@ -100,7 +103,7 @@ class LocalLlmClient(
         } else null
         val body = postChat(model, wire, options)
         val text = stripThink(body.message?.content)
-        if (text.isEmpty()) error("Локальная модель $model вернула пустой ответ.")
+        if (text.isEmpty()) error(dataText("Локальная модель {0} вернула пустой ответ.", model))
         val usage = TokenUsage(body.prompt_eval_count, body.eval_count, body.prompt_eval_count + body.eval_count)
         return GatewayResponse(text, usage)
     }
@@ -121,7 +124,7 @@ class LocalLlmClient(
         val ms = System.currentTimeMillis() - start
         val tokPerSec = if (body.eval_duration > 0) body.eval_count * 1_000_000_000.0 / body.eval_duration else 0.0
         return LocalRun(
-            text = stripThink(body.message?.content).ifEmpty { "(пустой ответ)" },
+            text = stripThink(body.message?.content).ifEmpty { dataText("(пустой ответ)") },
             promptTokens = body.prompt_eval_count, evalTokens = body.eval_count,
             totalTokens = body.prompt_eval_count + body.eval_count, tokPerSec = tokPerSec, ms = ms,
         )
@@ -135,10 +138,10 @@ class LocalLlmClient(
                 setBody(OllamaChatRequest(model, wire, stream = false, options = options))
             }
         }.getOrElse { e ->
-            error("Локальная LLM недоступна ($baseUrl): ${e.message}. Запусти `ollama serve` и `ollama pull $model`.")
+            error(dataText("Локальная LLM недоступна ({0}): {1}. Запусти `ollama serve` и `ollama pull {2}`.", baseUrl, e.message, model))
         }
         if (!resp.status.isSuccess()) {
-            error("Ollama ${resp.status}: ${resp.bodyAsText().take(300)}. Проверь, что модель есть: `ollama pull $model`.")
+            error(dataText("Ollama {0}: {1}. Проверь, что модель есть: `ollama pull {2}`.", resp.status, resp.bodyAsText().take(300), model))
         }
         return resp.body()
     }
@@ -185,6 +188,15 @@ const val LOCAL_LLM_SYSTEM =
         "ответа (особенно не используй китайский). Пиши понятно и по делу."
 
 /**
+ * [LOCAL_LLM_SYSTEM] под язык приложения: тот же пин против «съезда» на китайский, но язык ответа — переменная.
+ * Для русского возвращает исходную константу (CLI и прежние прогоны не меняются).
+ */
+fun localLlmSystem(language: AppLanguage = AppLanguage.current): String =
+    if (language == AppLanguage.Ru) LOCAL_LLM_SYSTEM
+    else "Ты — визовый ассистент. Пиши ответ только ${language.adverb} и не переходи на другие языки в течение " +
+        "всего ответа (особенно не используй китайский). Пиши понятно и по делу."
+
+/**
  * День 29 — продуктовый промпт-шаблон под конкретный кейс (чек-лист документов на визу). ЖЁСТКИЙ ПИН РУССКОГО
  * (правило языка первым И последним + русские эквиваленты банковских терминов) — иначе `qwen2.5` на длинной
  * генерации съезжает на китайский (реально ловили: пункт про финансы приходил иероглифами). Плюс роль +
@@ -212,13 +224,64 @@ val OPT_TASK_PROMPT = """
     Ещё раз: ВЕСЬ ответ — только на русском, кириллицей, без единого иероглифа.
 """.trimIndent()
 
+/** Шаблон «После» на языке приложения: тот же каркас (пин языка первым и последним, формат, образец). */
+fun optTaskPrompt(language: AppLanguage = AppLanguage.current): String = when (language) {
+    AppLanguage.Ru -> OPT_TASK_PROMPT
+    AppLanguage.En -> OPT_TASK_PROMPT_EN
+    AppLanguage.Es -> OPT_TASK_PROMPT_ES
+}
+
+private val OPT_TASK_PROMPT_EN = """
+    LANGUAGE IS THE MAIN RULE: write every word ONLY in English. Not a single Chinese character or word from another language — not in names, not in clarifications, not in brackets.
+
+    You are a practising visa consultant. The task: from the trip description, put together an accurate checklist of documents for the visa.
+
+    Rules:
+    • Only documents actually required for the given country and visa type. Do not invent exotic items, deadlines or amounts if you are not sure.
+    • If the country or purpose is not given — a basic set plus a note that part of the requirements depends on the country and the consulate.
+    • No approval guarantees; the final requirements are on the consulate's official website.
+
+    Format — strictly:
+    • A numbered list of 4–6 items (the important ones first). No markdown, emoji or headings.
+    • A line = "N. Document — clarification in 3–7 words".
+    • No introduction or conclusion. Start right away with "1.".
+
+    Sample (the structure, not the text):
+    1. Passport — valid for 3+ months after the trip.
+    2. Bank statement — account statement for the last 3 months.
+
+    Once more: the WHOLE answer is in English only, without a single Chinese character.
+""".trimIndent()
+
+private val OPT_TASK_PROMPT_ES = """
+    EL IDIOMA ES LA REGLA PRINCIPAL: escribe cada palabra SOLO en español. Ni un solo carácter chino ni palabra de otro idioma: ni en los nombres, ni en las aclaraciones, ni entre paréntesis.
+
+    Eres un asesor de visados en ejercicio. La tarea: a partir de la descripción del viaje, elaborar una lista precisa de documentos para el visado.
+
+    Reglas:
+    • Solo documentos realmente necesarios para el país y el tipo de visado indicados. No inventes rarezas, plazos ni importes si no estás seguro.
+    • Si no se indica el país o el motivo: un conjunto básico y una nota de que parte de los requisitos depende del país y del consulado.
+    • Sin garantías de aprobación; los requisitos definitivos están en el sitio oficial del consulado.
+
+    Formato, estrictamente:
+    • Lista numerada de 4 a 6 puntos (primero los importantes). Sin markdown, emojis ni títulos.
+    • Una línea = «N. Documento — aclaración en 3–7 palabras».
+    • Sin introducción ni conclusión. Empieza directamente por «1.».
+
+    Ejemplo (la estructura, no el texto):
+    1. Pasaporte — válido 3 meses o más tras el viaje.
+    2. Certificado bancario — extracto de la cuenta de los últimos 3 meses.
+
+    Una vez más: TODA la respuesta va solo en español, sin un solo carácter chino.
+""".trimIndent()
+
 /**
  * Тюнинг локальной генерации (День 29): модель (квант), system-промпт и ручки Ollama options.
  * `null`-поля → дефолт модели. Для A/B «до vs после оптимизации».
  */
 data class LocalTuning(
     val model: String = LocalLlmClient.DEFAULT_MODEL,
-    val system: String = LOCAL_LLM_SYSTEM,
+    val system: String = localLlmSystem(),
     val temperature: Double? = null,
     val numPredict: Int? = null,     // max tokens (выход)
     val numCtx: Int? = null,         // context window
@@ -239,6 +302,10 @@ data class LocalRun(
 
 /** Демо-запрос для проверки локальной LLM (День 26): метка сложности + текст. */
 data class LlmSample(val level: String, val prompt: String)
+
+/** Те же 3 запроса на языке приложения — для панелей; CLI работает с русским [LOCAL_LLM_SAMPLES]. */
+fun localLlmSamples(language: AppLanguage = AppLanguage.current): List<LlmSample> =
+    LOCAL_LLM_SAMPLES.map { LlmSample(DATA_STRINGS.text(language, it.level), DATA_STRINGS.text(language, it.prompt)) }
 
 /** 3 контрольных запроса РАЗНОЙ сложности — общие для CLI `runLocalLlm` и dev-панели (DRY). */
 val LOCAL_LLM_SAMPLES: List<LlmSample> = listOf(

@@ -54,7 +54,7 @@ class McpClient(
     private var httpClient: HttpClient? = null
     private var connected = false
 
-    private fun requireClient(): Client = client ?: error("MCP-клиент не подключён")
+    private fun requireClient(): Client = client ?: error(dataText("MCP-клиент не подключён"))
 
     private suspend fun ensureConnected() {
         if (!connected) connect()

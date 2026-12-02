@@ -22,24 +22,28 @@ object Layout {
     val sidebarPaddingH = 12.dp
     val sidebarBlockGap = 10.dp
     val sidebarItemGap = 2.dp
+    /** Отступ акцентной полоски активного диалога от верха и низа строки. */
+    val activeIndicatorInset = 9.dp
 
     // Шапка чат-панели
     val paneHeaderV = 15.dp
     val paneHeaderH = 26.dp
 
-    // Лента
+    // Лента. Горизонтальное поле общее с композером ([feedPaddingH]) — иначе их края разъезжаются.
     val feedPaddingTop = 28.dp
     val feedPaddingH = 24.dp
     val feedPaddingBottom = 10.dp
 
     // Композер
     val composerOuterTop = 8.dp
-    val composerOuterH = 24.dp
     val composerOuterBottom = 18.dp
     val composerInnerV = 10.dp
     val composerInnerH = 12.dp
     val composerFieldMin = 26.dp
     val composerFieldMax = 140.dp
+    /** Поля самого текста внутри композера: по горизонтали он встаёт на одну вертикаль с иконкой «+». */
+    val composerFieldInsetH = 10.dp
+    val composerFieldInsetV = 4.dp
 
     // Сообщения
     const val userBubbleMaxFraction = 0.78f

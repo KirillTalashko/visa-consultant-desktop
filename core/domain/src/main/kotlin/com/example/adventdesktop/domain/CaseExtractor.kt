@@ -32,27 +32,41 @@ class CaseExtractor(private val gateway: LlmGateway) {
             val v = l.substringAfter(':', "").trim()
             if (k.isEmpty() || v.isEmpty()) return@forEach
             cf = when {
-                k.startsWith("стран") -> cf.copy(destination = v)
-                k.startsWith("граждан") -> cf.copy(citizenship = v)
-                k.startsWith("цел") -> cf.copy(purpose = v)
-                k.startsWith("дат") || k.startsWith("срок") -> cf.copy(timeframe = v)
-                k.startsWith("кто") || k.startsWith("заявит") || k.startsWith("путешеств") -> cf.copy(travelers = v)
-                k.startsWith("занят") || k.startsWith("доход") || k.startsWith("работ") -> cf.copy(employment = v)
-                k.startsWith("отказ") || k.startsWith("истор") -> cf.copy(history = v)
-                k.startsWith("город") || k.startsWith("прожив") -> cf.copy(city = v)
+                k.isKey(KEY_DESTINATION) -> cf.copy(destination = v)
+                k.isKey(KEY_CITIZENSHIP) -> cf.copy(citizenship = v)
+                k.isKey(KEY_PURPOSE) -> cf.copy(purpose = v)
+                k.isKey(KEY_TIMEFRAME) -> cf.copy(timeframe = v)
+                k.isKey(KEY_TRAVELERS) -> cf.copy(travelers = v)
+                k.isKey(KEY_EMPLOYMENT) -> cf.copy(employment = v)
+                k.isKey(KEY_HISTORY) -> cf.copy(history = v)
+                k.isKey(KEY_CITY) -> cf.copy(city = v)
                 else -> cf
             }
         }
         return cf
     }
 
+    private fun String.isKey(prefixes: List<String>): Boolean = prefixes.any { startsWith(it) }
+
     private companion object {
+        // Ключи писарь обязан писать по-русски (см. PROMPT), но на английском/испанском диалоге модель
+        // иногда переводит и их — принимаем синонимы, иначе досье молча не заполняется и приём зацикливается.
+        val KEY_DESTINATION = listOf("стран", "country", "destin", "país", "pais")
+        val KEY_CITIZENSHIP = listOf("граждан", "citizen", "national", "ciudadan", "nacional")
+        val KEY_PURPOSE = listOf("цел", "purpose", "goal", "propósito", "proposito", "motivo", "objetivo")
+        val KEY_TIMEFRAME = listOf("дат", "срок", "date", "timeframe", "when", "fecha", "plazo")
+        val KEY_TRAVELERS = listOf("кто", "заявит", "путешеств", "who", "travel", "applicant", "quién", "quien", "viajer", "solicitant")
+        val KEY_EMPLOYMENT = listOf("занят", "доход", "работ", "employ", "income", "job", "occupation", "empleo", "ingreso", "trabaj", "ocupaci")
+        val KEY_HISTORY = listOf("отказ", "истор", "refus", "histor", "denial", "rechaz", "denegac")
+        val KEY_CITY = listOf("город", "прожив", "city", "resid", "ciudad")
+
         val PROMPT = """
             Ты — писарь визового досье. На вход: текущее досье и последние сообщения. Извлеки факты кейса
             ТОЛЬКО из реплик «Пользователь» (реплики «Агент» — лишь контекст). НЕ выдумывай и НЕ домысливай;
             профиль, фон и прошлые диалоги — НЕ источник: бери только то, что пользователь сказал ЗДЕСЬ.
             Верни строки «ключ: значение» ТОЛЬКО для тех полей, что пользователь ЯВНО назвал. Возможные ключи:
-            страна, гражданство, цель, даты, кто едет, занятость, отказы, город.
+            страна, гражданство, цель, даты, кто едет, занятость, отказы, город. Ключи пиши по-русски РОВНО так
+            (даже если диалог на другом языке); значения — как их назвал пользователь, на его языке.
             «страна» — это КОНКРЕТНАЯ страна назначения (Италия, Германия…). Расплывчатое («за границу»,
             «куда-нибудь», «в Европу», регион без страны) страной НЕ считается — такое поле ПРОПУСТИ.
             Поля, которые пользователь НЕ называл, — просто НЕ выводи (не пиши «не указано», прочерк, «…» и подобное).

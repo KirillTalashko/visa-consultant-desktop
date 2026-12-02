@@ -1,5 +1,6 @@
 package com.example.adventdesktop.data
 
+import com.example.adventdesktop.domain.AppLanguage
 import com.example.adventdesktop.domain.MemoryMode
 import java.io.File
 
@@ -29,6 +30,8 @@ data class DesktopConfig(
     val httpProxy: String = "",
     // Режим управления контекстом (селектор «Память» в композере). Дефолт = сегодняшнее поведение.
     val memoryMode: MemoryMode = MemoryMode.Auto,
+    // Язык интерфейса И ответов агента (одна настройка): переключатель в онбординге и «Настройках».
+    val language: AppLanguage = AppLanguage.Ru,
 ) {
     fun keyFor(provider: String): String = if (provider == "deepseek") deepseekKey else openrouterKey
 }
@@ -63,6 +66,7 @@ class ConfigStore(private val store: FileStore) {
             reducedMotion = dto.reducedMotion,
             httpProxy = dto.httpProxy.ifBlank { System.getenv("HTTPS_PROXY") ?: System.getenv("HTTP_PROXY").orEmpty() }.trim(),
             memoryMode = MemoryMode.byId(dto.memoryMode),
+            language = AppLanguage.byCode(dto.language),
         )
     }
 
@@ -86,6 +90,7 @@ class ConfigStore(private val store: FileStore) {
                     reducedMotion = config.reducedMotion,
                     httpProxy = config.httpProxy,
                     memoryMode = config.memoryMode.name.lowercase(),
+                    language = config.language.code,
                 )
             )
         )

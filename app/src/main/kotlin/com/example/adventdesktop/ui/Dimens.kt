@@ -23,8 +23,8 @@ object Radii {
 object Sizes {
     val sidebarWidth = 272.dp
     val winbarHeight = 42.dp
+    /** Одна колонка на ленту И композер: их левый и правый края обязаны совпадать. */
     val chatContentMaxWidth = 740.dp
-    val composerMaxWidth = 760.dp
     val dialogMaxWidth = 560.dp
     val onboardingMaxWidth = 520.dp
 
@@ -39,13 +39,4 @@ object Sizes {
 
     val messageGap = 22.dp
     val activeIndicator = 3.dp
-}
-
-/** Elevation для Modifier.shadow — CSS-тени со смещением в Compose не воспроизводятся. */
-object Elevations {
-    val composer = 2.dp
-    val card = 8.dp
-    val menu = 8.dp
-    val dialog = 16.dp
-    val window = 24.dp
 }

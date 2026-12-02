@@ -1,0 +1,18 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>LargeClass:ChatState.kt$ChatState</ID>
+    <ID>LongMethod:App.kt$@Composable private fun ChatPane(state: ChatState, modifier: Modifier)</ID>
+    <ID>LongMethod:App.kt$@Composable private fun Composer(state: ChatState)</ID>
+    <ID>LongMethod:App.kt$@Composable private fun ConnectorsDialog(state: ChatState)</ID>
+    <ID>LongMethod:App.kt$@Composable private fun LocalLlmDialog(state: ChatState)</ID>
+    <ID>LongMethod:App.kt$@Composable private fun McpToolsDialog(state: ChatState)</ID>
+    <ID>LongMethod:App.kt$@Composable private fun RagDialog(state: ChatState)</ID>
+    <ID>LongMethod:App.kt$@Composable private fun Sidebar( state: ChatState, modifier: Modifier, onSettings: () -> Unit, onMemory: () -> Unit, onProfile: () -> Unit, onInvariants: () -> Unit )</ID>
+    <ID>LongMethod:Dialogs.kt$@Composable fun InterviewDialog(state: ChatState)</ID>
+    <ID>LongMethod:TaskPanel.kt$@Composable private fun FlippingPassport(reducedMotion: Boolean)</ID>
+    <ID>TooManyFunctions:App.kt$com.example.adventdesktop.ui.App.kt</ID>
+    <ID>TooManyFunctions:ChatState.kt$ChatState</ID>
+  </CurrentIssues>
+</SmellBaseline>

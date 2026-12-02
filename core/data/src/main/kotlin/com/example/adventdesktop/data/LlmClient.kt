@@ -111,7 +111,7 @@ class LlmClient(private val config: LlmConfig) : LlmGatewayClient {
             if (calls.isNullOrEmpty() || executeTool == null) {
                 val text = msg?.content?.trim().orEmpty()
                 if (text.isEmpty()) {
-                    throw IllegalStateException("Модель вернула пустой ответ (возможно, временный лимит). Смените модель или повторите.")
+                    throw IllegalStateException(dataText("Модель вернула пустой ответ (возможно, временный лимит). Смените модель или повторите."))
                 }
                 return GatewayResponse(text, TokenUsage(pTok, cTok, tTok), trace, results)
             }
@@ -131,7 +131,7 @@ class LlmClient(private val config: LlmConfig) : LlmGatewayClient {
         val finalResp = send(wire, null, params)
         finalResp.usage?.let { pTok += it.prompt_tokens; cTok += it.completion_tokens; tTok += it.total_tokens }
         val text = finalResp.choices.firstOrNull()?.message?.content?.trim()
-            ?.ifEmpty { null } ?: "Не удалось получить финальный ответ после вызова инструментов."
+            ?.ifEmpty { null } ?: dataText("Не удалось получить финальный ответ после вызова инструментов.")
         return GatewayResponse(text, TokenUsage(pTok, cTok, tTok), trace, results)
     }
 
@@ -154,7 +154,7 @@ class LlmClient(private val config: LlmConfig) : LlmGatewayClient {
             val raw = response.bodyAsText()
             val message = runCatchingCancellable { json.decodeFromString<ErrorEnvelope>(raw).error?.message }.getOrNull()
                 ?: raw.take(300)
-            throw IllegalStateException("Ошибка ${response.status.value}: $message")
+            throw IllegalStateException(dataText("Ошибка {0}: {1}", response.status.value, message))
         }
         return response.body()
     }
