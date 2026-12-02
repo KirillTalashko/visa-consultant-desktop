@@ -162,7 +162,7 @@ system( базовый промпт + [ДОЛГОВРЕМЕННАЯ] + [РАБО
 
 Также поправлена **память** (баги Дня 11, всплывшие при тестах): экстрактор больше не пишет плейсхолдеры
 (`<нет новой информации>`) и не выдумывает цели — берёт факты только из слов пользователя; профиль/память
-инжектятся как фон, а не как «железный» факт. Подробности — [`.claude/INVARIANTS.md`](.claude/INVARIANTS.md).
+инжектятся как фон, а не как «железный» факт. Подробности — [`.claude/STATE_MACHINE.md`](.claude/STATE_MACHINE.md) (раздел «Инварианты»).
 
 ---
 
@@ -482,7 +482,7 @@ MCP — `prompt ≈ 1.7–4.9k` (8 схем в каждый запрос) и **�
 
 **Идея дня:** поверх индекса Дня 21 сделать сам RAG-ответ и **сравнить два режима** — с RAG и без.
 Функция: **вопрос → поиск релевантных чанков → объединение с вопросом → запрос к LLM**. Отдельный
-документ — `RAG_ANSWERING.md`.
+документ — `RAG.md`.
 
 **Что добавлено:**
 - **`RagAnswerer`** (`domain/rag/`) — два режима через порт `LlmGateway`: `withContext` (с RAG: в промпт
@@ -509,7 +509,7 @@ LLM-ответы идут через тот же `LlmGateway`, что и осн�
 ## День 23 — «Реранкинг и фильтрация»
 
 **Идея дня:** второй этап после поиска (реранк + фильтр релевантности + query rewrite) и «боевая» третья
-стратегия chunking — под наш кейс, а не для учёбы. Отдельный документ — `RAG_RERANKING.md`.
+стратегия chunking — под наш кейс, а не для учёбы. Отдельный документ — `RAG.md`.
 
 **Что добавлено:**
 - **Третья стратегия `ContextualChunker`** (по умолчанию для ответов): границы по заголовкам + размер/overlap
@@ -545,7 +545,7 @@ improved 9/9**; на ловушке — **4 фрагмента → 0** (отсе
 
 **Идея дня:** ответ агента С RAG **обязан** нести источники и дословные цитаты, а при слабом контексте —
 честно отвечать «не знаю» и просить уточнение. Проверяемый, не галлюцинирующий ответ. Отдельный документ —
-`RAG_CITATIONS.md`.
+`RAG.md`.
 
 **Что добавлено:**
 - **Обязательные источники и цитаты** (`domain/rag/RagAnswerer.kt`): каждый ответ С RAG несёт `RagSource`
@@ -578,7 +578,7 @@ Java-регэкспе ASCII-only → на кириллице молчат; ле�
 
 **Идея дня (финал недели RAG):** всё из Дней 21–24 подключено к ОСНОВНОМУ агенту, а не только к dev-панели.
 Отдельного мини-чата не делаем — RAG живёт в существующем чате задачи и **уживается с MCP аддитивно**.
-Отдельный документ — `RAG_AGENT.md`.
+Отдельный документ — `RAG.md`.
 
 **Что добавлено:**
 - **RAG на отвечающих стадиях** (INTAKE/ASSIST/EXECUTION): агент под каждый вопрос (или текущий шаг) ищет
@@ -601,7 +601,7 @@ Java-регэкспе ASCII-only → на кириллице молчат; ле�
 **Проверено:** детерминированный verify-харнесс (без LLM/эмбеддера) — блок `[БАЗА ЗНАНИЙ]` + `[S1]` + chunk_id
 доходят до промпта и в `AgentReply.sources`, запрос обогащается кейсом, без ретривера источников нет
 (аддитивность), `CaseFile` не теряет цель за 12 сообщений — **15/15** (удалён до коммита). Два длинных сценария
-(10–15 сообщений: семья/Шенген и Q&A по Таиланду) — в GUI (скрипты в `RAG_AGENT.md`); полный e2e с живой LLM
+(10–15 сообщений: семья/Шенген и Q&A по Таиланду) — в GUI (скрипты в `RAG.md`); полный e2e с живой LLM
 только в GUI (DNS в headless-gradle). `.\gradlew.bat compileKotlin --offline` — зелёный.
 
 ---
@@ -829,9 +829,11 @@ headless-gradle (в отличие от облачной LLM — DNS), поэт�
 
 - **Compose for Desktop**, а не веб/Electron — тот же Jetpack Compose, нативное окно, упаковка в `.exe`
   с встроенным рантаймом (JVM ставить не нужно).
-- **Clean Architecture** (`domain` без зависимостей · `data` · `ui`) + ручной DI (KISS, без фреймворка).
-- **Память управляется автоматически, без пользовательских «режимов».** Пользователь не выбирает стратегию —
-  агент сам решает, что положить в окно. Это убирает антипаттерн «вали всё в один промпт».
+- **Clean Architecture** в шести Gradle-модулях (`:core:domain` без зависимостей · `:core:data` · `:app` ·
+  `:tools:*`): направление зависимостей стережёт компилятор. DI — Koin (до Дня 32 — ручной).
+- **Память по умолчанию управляется автоматически** (режим «Авто»): агент сам решает, что положить в окно, —
+  это убирает антипаттерн «вали всё в один промпт». При желании режим переключается чипом «Память»
+  (5 режимов), но инварианты и профиль он не трогает.
 - **Авто-суммаризация при 30%** (агрессивно, но безопасно) — раннее сворачивание сырого хвоста не теряет
   смысл, т.к. факты сохранены в слоях памяти; токены и стоимость держатся стабильными.
 - **Извлечение фактов всегда на `deepseek-chat`** — служебные вызовы должны быть стабильными и дешёвыми,
@@ -840,22 +842,25 @@ headless-gradle (в отличие от облачной LLM — DNS), поэт�
   легко грепать, переживает сессии. Рабочая память — структурно (JSON), её редко правят вручную.
 - **Ключи — в `~/.adventai/config.json`** (или переменные окружения), не в репозитории.
 - **Ошибки API не проглатываются** — показывается реальная причина (например, лимит 429), а не «пустой ответ».
-- **UI в стиле Claude Code** — спокойный минимализм, выбор модели снизу, диалоги слева, скругления, один акцент.
+- **UI: раскладка Claude Code + язык «бумага + синий»** — диалоги слева, выбор модели снизу, тёплый холст,
+  засечки в заголовках, границы вместо теней, один акцент. Подробности — [`DESIGN.md`](DESIGN.md).
 
 ---
 
 ## Архитектура
 
 ```
-domain/   Model · Memory (ContextAssembler) · MemoryExtractor · UserProfile · TaskStateMachine ·
-          TaskOrchestrator · Invariant · InvariantGuard · OfferAgent · MockInterviewAgent · Ports · VisaAgent
-data/     LlmClient (Ktor/CIO) · FileConversationRepository · FileMemoryStore · AccountStore ·
-          ProfileStore · DocStore · InvariantStore · ConfigStore · Models · Dto · Files
-ui/       Theme · ChatState (state-holder) · App · Dialogs · Onboarding · ProfileForm · TaskPanel (Compose)
-Main.kt   окно + composition root
+:core:domain    Model · Memory (ContextAssembler) · MemoryExtractor · UserProfile · TaskStateMachine ·
+                TaskOrchestrator · Invariant · InvariantGuard · Ports · VisaAgent · rag/   — только корутины
+:core:data      LlmClient (Ktor/CIO) · LocalLlmClient (Ollama) · File*-хранилища · ConfigStore · Models · Dto ·
+                KnowledgeIndex · McpClient  + resources/{knowledge,skills,rag_eval}        -> :core:domain
+:app            Theme · ChatState (state-holder) · App · Dialogs · di/AppModule · Main.kt   -> :core:data
+:tools:cli      консольные харнессы + fat-jar visa-cli
+:tools:mcp      MCP-серверы (визовый + dev)
+:tools:service  приватный HTTP LLM-сервис
 ```
 Границы: **UI знает только про `ChatState`; домен не знает про HTTP/файлы/Compose.**
-Подробности — в [`.claude/`](.claude/INDEX.md) (архитектура, контекстное окно, модель памяти, агент памяти).
+Подробности — [`.claude/ARCHITECTURE.md`](.claude/ARCHITECTURE.md).
 
 ## Данные на диске (`~/.adventai/`)
 
@@ -876,8 +881,8 @@ accounts/<id>/
 
 ## Стек
 
-Kotlin/JVM 21 · Compose Multiplatform Desktop 1.7.3 · Ktor client (CIO) · kotlinx-serialization · jpackage.
-LLM: **DeepSeek** / **OpenRouter** (OpenAI-совместимый chat/completions).
+Kotlin/JVM 21 · Compose Multiplatform Desktop 1.7.3 · Ktor client (CIO) · kotlinx-serialization · Koin · jpackage.
+LLM: **DeepSeek** / **OpenRouter** (OpenAI-совместимый chat/completions) + локальная **Ollama** (`qwen2.5:7b`).
 
 ## Сборка и запуск
 
@@ -928,5 +933,13 @@ git push origin v1.1.0
 
 ## Документация проекта
 
-См. [`.claude/INDEX.md`](.claude/INDEX.md): архитектура, контекстное окно, модель памяти, агент памяти,
-промптинг, состояние/инварианты (роадмап), антипаттерны. Дизайн-бриф — [`DESIGN_BRIEF.md`](DESIGN_BRIEF.md).
+Полный индекс — [`.claude/INDEX.md`](.claude/INDEX.md).
+
+| Документ | О чём |
+|---|---|
+| [`RAG.md`](RAG.md) | RAG целиком: индексация, реранк, цитаты, RAG в агенте (Дни 21–25) |
+| [`LOCAL_LLM.md`](LOCAL_LLM.md) · [`LLM_SERVICE.md`](LLM_SERVICE.md) | локальная LLM и приватный сервис вокруг неё (Дни 26–30) |
+| [`DEV_ASSISTANT.md`](DEV_ASSISTANT.md) | команда `/help` — ассистент разработчика (День 31) |
+| [`SKILL_CLI_PATTERN.md`](SKILL_CLI_PATTERN.md) | паттерн «Skill + CLI» как альтернатива MCP (День 20) |
+| [`DESIGN.md`](DESIGN.md) | визуальный слой и раскладка |
+| [`.claude/`](.claude/INDEX.md) | архитектура, память и контекст, автомат задачи и инварианты, промптинг, MCP, антипаттерны |

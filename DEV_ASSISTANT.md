@@ -30,7 +30,7 @@
 выполнить `/help index`.
 
 Что попадает в корпус:
-- `README.md` и остальные `*.md` в корне (`CLAUDE.md`, `RAG_*.md`, `LOCAL_LLM.md`, `LLM_SERVICE.md` …);
+- `README.md` и остальные `*.md` в корне (`CLAUDE.md`, `RAG.md`, `LOCAL_LLM.md`, `LLM_SERVICE.md` …);
 - вся markdown-документация из каталога `.claude` (архитектура, память, контекст, MCP, RAG, инварианты, конвенции);
 - файлы-схемы данных: `domain/Model.kt`, `domain/CaseFile.kt`, `data/Dto.kt`.
 
