@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>LongMethod:VisaMcpServer.kt$fun buildServer(): Server</ID>
+    <ID>LongMethod:VisaMcpServer.kt$fun main(): Unit</ID>
+  </CurrentIssues>
+</SmellBaseline>

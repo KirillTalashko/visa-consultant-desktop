@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>LongMethod:TaskOrchestrator.kt$TaskOrchestrator$private suspend fun call( rolePrompt: String, ctx: TaskContext, history: List&lt;Message>, profile: UserProfile?, instruction: String, historyLimit: Int = windowSize, guarded: Boolean = false, useTools: Boolean = false, roleId: String? = null, ragBlock: String = "", params: LlmParams = LlmParams(temperature = TEMP_DEFAULT), ): GatewayResponse</ID>
+  </CurrentIssues>
+</SmellBaseline>
