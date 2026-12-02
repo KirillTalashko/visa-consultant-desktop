@@ -22,9 +22,11 @@ object Models {
     val all: List<ModelOption> = listOf(
         ModelOption("deepseek-chat", "DeepSeek Chat", "deepseek", 0.27, 1.10, 65_536),
         ModelOption("deepseek-reasoner", "DeepSeek Reasoner", "deepseek", 0.55, 2.19, 65_536),
-        ModelOption("meta-llama/llama-3.3-70b-instruct:free", "Llama 3.3 70B (free)", "openrouter", 0.0, 0.0, 131_072),
-        ModelOption("deepseek/deepseek-chat-v3-0324:free", "DeepSeek V3 (free)", "openrouter", 0.0, 0.0, 131_072),
-        ModelOption("google/gemini-2.0-flash-exp:free", "Gemini 2.0 Flash (free)", "openrouter", 0.0, 0.0, 1_000_000),
+        // Бесплатные модели OpenRouter. Каталог `:free` у них текучий: снятая модель отвечает 404, а не 401.
+        // Сверено с https://openrouter.ai/api/v1/models 02.12.2026 — все три умеют tool-calling.
+        ModelOption("nvidia/nemotron-3-ultra-550b-a55b:free", "Nemotron 3 Ultra (free)", "openrouter", 0.0, 0.0, 1_000_000),
+        ModelOption("nvidia/nemotron-3.5-super-vl:free", "Nemotron 3.5 Super VL (free)", "openrouter", 0.0, 0.0, 1_000_000),
+        ModelOption("google/gemma-4-31b-it:free", "Gemma 4 31B (free)", "openrouter", 0.0, 0.0, 262_144),
         // День 27 — локальные модели через Ollama (localhost, без облака, ключ не нужен). Цена 0.
         ModelOption("qwen2.5:7b", "Qwen2.5 7B · локально", "ollama", 0.0, 0.0, 32_768),
         ModelOption("llama3.2:3b", "Llama 3.2 3B · локально", "ollama", 0.0, 0.0, 131_072)
