@@ -1,0 +1,7 @@
+# Ложные срабатывания gitleaks — по одному отпечатку на строку (commit:file:rule:line).
+# Сюда попадает только то, что проверено глазами и секретом НЕ является.
+#
+# LLM_SERVICE.md, шаблон systemd-юнита: `Environment=LLM_AUTH_TOKEN=<TOKEN>` — заглушка, а не токен.
+# Правило generic-api-key принимает за значение следующую строку (`Environment=LLM_RATE_PER_MIN=30`).
+bf93b9f38e0497bc16813b05febf6d8d87ff4a1e:LLM_SERVICE.md:generic-api-key:97
+3cfb7fa141c553a7e842feae5f0a8c1e1e5a33b9:LLM_SERVICE.md:generic-api-key:90
