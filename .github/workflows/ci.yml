@@ -1,0 +1,127 @@
+# CI. Три задачи:
+#   verify  — то же, что разработчик запускает локально одной командой: `gradlew check`
+#             (компиляция всех модулей, тесты, detekt);
+#   package — установщик .msi собирается на каждом PR: упаковка ломается через файлы, которые
+#             никто не догадается перечислить (иконка, ресурсы, runtime-зависимость на :tools:mcp),
+#             и узнавать об этом в день релиза поздно;
+#   secrets — gitleaks по всей истории: репозиторий публичный, ключ в истории остаётся навсегда.
+#
+# Фильтра `paths:` здесь нет намеренно — по той же причине, что и у package.
+#
+# Каждый action закреплён полным SHA коммита: тег можно передвинуть на чужой код, хеш — нельзя.
+# Обновления SHA приходят отдельными PR от Dependabot.
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    # Прогон на main даёт статус ветке и наполняет кэш Gradle: кэш пишут только прогоны
+    # ветки по умолчанию, PR его читают.
+    branches: [main]
+  workflow_call:
+    inputs:
+      app_version:
+        description: 'Версия установщика (MAJOR.MINOR.PATCH); пусто — версия из app/build.gradle.kts'
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GITLEAKS_VERSION: 8.30.1
+
+jobs:
+  verify:
+    # Windows, а не Linux: приложение целится в Windows, а тесты навыка docs запускают
+    # настоящий visa-cli подпроцессом — проверять это стоит там же, где оно работает.
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      # --continue: один прогон показывает ВСЕ упавшие проверки, а не первую.
+      # Живые тесты (LANG_LIVE, UI_SNAPSHOTS*) выключены переменными окружения: ключей
+      # провайдера в CI нет и быть не должно.
+      - name: check (компиляция, тесты, detekt)
+        run: ./gradlew.bat check --continue --console=plain
+
+      - name: отчёты тестов и detekt (при падении)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: check-reports
+          path: |
+            **/build/reports/tests/
+            **/build/reports/detekt/
+          retention-days: 7
+
+  package:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      # Версия уходит через окружение, а не подстановкой в текст команды: значение из
+      # входа workflow не должно стать частью скрипта.
+      - name: packageMsi
+        env:
+          APP_VERSION: ${{ inputs.app_version }}
+        run: |
+          if ($env:APP_VERSION) {
+            ./gradlew.bat :app:packageMsi "-PappVersion=$env:APP_VERSION" --console=plain
+          } else {
+            ./gradlew.bat :app:packageMsi --console=plain
+          }
+
+      - name: установщик
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: AdventAI-msi
+          path: app/build/compose/binaries/main/msi/*.msi
+          if-no-files-found: error
+          retention-days: 14
+
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # вся история — для поиска секретов
+          persist-credentials: false
+
+      - name: gitleaks
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          curl -fsSLO "$base/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSLO "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep linux_x64.tar.gz "gitleaks_${GITLEAKS_VERSION}_checksums.txt" | sha256sum -c -
+          tar -xzf "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks
+          ./gitleaks git "$GITHUB_WORKSPACE" --redact --no-banner

@@ -894,6 +894,30 @@ LLM: **DeepSeek** / **OpenRouter** (OpenAI-совместимый chat/completio
 **API-ключ:** ввести в приложении (**Настройки**) — сохранится в `~/.adventai/config.json`; либо задать
 переменными окружения `OPENROUTER_API_KEY` / `DEEPSEEK_API_KEY`. Для авто-наполнения памяти нужен ключ DeepSeek.
 
+## CI/CD
+
+**Проверка одной командой** (то же запускает CI): `.\gradlew.bat check` — компиляция всех модулей, тесты, detekt.
+Долг по сложности на момент подключения CI зафиксирован в `<модуль>/detekt-baseline.xml`: сборка зелёная,
+новое нарушение её роняет. Долг уменьшился — пересоздать baseline: `.\gradlew.bat detektBaseline`.
+
+**CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) — на каждый PR в `main` и на push в `main`:
+
+| Задача | Что делает |
+|---|---|
+| `verify` | `gradlew check` на Windows |
+| `package` | собирает установщик `.msi` и прикладывает его к прогону (артефакт `AdventAI-msi`, 14 дней) |
+| `secrets` | gitleaks по всей истории репозитория |
+
+**Релиз** ([`.github/workflows/release.yml`](.github/workflows/release.yml)) — по тегу: те же проверки →
+`.msi` с версией из тега → GitHub Release с установщиком.
+
+```powershell
+git tag v1.1.0
+git push origin v1.1.0
+```
+
+Все actions закреплены SHA коммита; обновления приходят PR от Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)).
+
 ## Возможности (помимо памяти)
 
 - Локальные аккаунты с изоляцией данных, онбординг, профиль предпочтений, выход из аккаунта (День 12).

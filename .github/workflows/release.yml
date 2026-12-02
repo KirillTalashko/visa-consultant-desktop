@@ -1,0 +1,62 @@
+# Release. Тег vX.Y.Z → проверки CI → установщик .msi этой версии → GitHub Release с файлом.
+#
+# Для настольного приложения «доставка» — это установщик, который человек скачивает со
+# страницы релиза; сервера, на который что-то выкатывается, здесь нет.
+#
+# Выпуск версии:
+#   git tag v1.1.0 && git push origin v1.1.0
+name: release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      # MSI принимает только числовую версию MAJOR.MINOR.PATCH — тег проверяется до сборки.
+      - id: v
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "тег должен быть вида v1.2.3" >&2; exit 1; }
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  verify:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+    with:
+      app_version: ${{ needs.version.outputs.version }}
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # создать релиз и приложить к нему файл
+    steps:
+      # Установщик — тот самый, что собрала и проверила задача package в CI этого прогона.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: AdventAI-msi
+          path: dist
+
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" dist/*.msi \
+            --repo "$GITHUB_REPOSITORY" --title "AdventAI $TAG" --generate-notes --verify-tag

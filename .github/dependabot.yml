@@ -1,0 +1,14 @@
+# Dependabot обновляет то, что закреплено хешем и потому само «видимо» не устаревает:
+# SHA у GitHub Actions. Каждое обновление — отдельный PR в main через обычный CI.
+# Зависимости Gradle обновляются вручную: версии Koin и Compose закреплены намеренно
+# (см. CLAUDE.md — метаданные Kotlin 2.1.21 и Compose 1.7.3).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: main
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
