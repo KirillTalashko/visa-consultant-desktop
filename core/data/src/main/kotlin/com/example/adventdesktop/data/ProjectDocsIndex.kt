@@ -22,7 +22,7 @@ import java.io.File
  * после правки доков достаточно переиндексировать — содержимое всегда актуальное.
  *
  * Что берём (по заданию дня: README + папка доков + схемы данных):
- *  - `README.md` и остальные `*.md` в корне (CLAUDE.md, RAG_*.md, LOCAL_LLM.md …);
+ *  - `README.md` и остальные `*.md` в корне (CLAUDE.md, RAG.md, LOCAL_LLM.md …);
  *  - markdown с ВЕРХНЕГО уровня каталога `.claude` (архитектура, память, инварианты, MCP …), без рекурсии;
  *  - несколько файлов-схем ([SCHEMA_FILES]) — доменные модели и DTO как «описание данных».
  */
@@ -102,9 +102,9 @@ class ProjectDocsIndex(dir: File, private val projectRoot: File) {
     companion object {
         /** Файлы-схемы: доменные модели и DTO — «схемы данных» из задания дня. */
         private val SCHEMA_FILES = listOf(
-            "src/main/kotlin/com/example/adventdesktop/domain/Model.kt",
-            "src/main/kotlin/com/example/adventdesktop/domain/CaseFile.kt",
-            "src/main/kotlin/com/example/adventdesktop/data/Dto.kt",
+            "core/domain/src/main/kotlin/com/example/adventdesktop/domain/Model.kt",
+            "core/domain/src/main/kotlin/com/example/adventdesktop/domain/CaseFile.kt",
+            "core/data/src/main/kotlin/com/example/adventdesktop/data/Dto.kt",
         )
 
         /**

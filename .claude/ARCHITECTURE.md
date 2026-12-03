@@ -83,3 +83,6 @@ Composer (ui) → ChatState.send()
 - **Иконка Java** (кофейная чашка) убирается через `Window(icon = painterResource("icon.png"))` (окно/таскбар) и `iconFile` (сам .exe).
 - **Кликабельный `Surface`**: использовать `Surface(onClick=…)`, иначе ripple рисуется прямоугольником поверх скругления.
 - **Ключи**: для запуска двойным кликом ключи должны лежать в `config.json` (Проводник не видит переменные окружения до перелогина).
+- **Пересборка app-image**: перед `createDistributable` закрыть запущенный `AdventAI.exe` — он держит файлы.
+- **`buildString { }`**: внутри блока `length` затеняется `StringBuilder.length` — нужное значение выносить в локальную переменную.
+- **`FlowRow`** — экспериментальный API: нужен `@OptIn(ExperimentalLayoutApi::class)`.

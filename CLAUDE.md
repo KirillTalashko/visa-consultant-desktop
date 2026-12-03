@@ -55,8 +55,10 @@ DI — **Koin 4.1.1**, граф в `app/…/di/AppModule.kt` (`dataModule` / `ga
 
 ## Данные на диске (`~/.adventai/`)
 
-`conversations/<id>.json` + `index.json` (диалоги) · `working/<id>.json` (задача диалога) ·
-`profile.md` + `decisions.json` (долговременная память) · `config.json` (ключи, модель, режим памяти).
+`config.json` (ключи, модель, режим памяти, язык) и `accounts.json` — общие. Данные изолированы по аккаунтам,
+`accounts/<id>/`: `conversations/<id>.json` + `index.json` (диалоги и состояние задачи) · `working/<id>.json`
+(рабочая память) · `memory/profile.md` + `memory/decisions.md` (долговременная) · `profile.json` (предпочтения) ·
+`invariants.json` · `docs/`. Отдельно: `rag/` (база знаний и индекс), `devdocs/` (индекс `/help`).
 
 ## Сборка / запуск
 
@@ -78,8 +80,7 @@ DI — **Koin 4.1.1**, граф в `app/…/di/AppModule.kt` (`dataModule` / `ga
 - Не тащить HTTP/Ktor/файлы в `ui` — только через доменные порты (`LlmGateway`, репозитории).
 - Кликабельные элементы — `Surface(onClick=…)` (ripple обрезается по скруглению), не `Modifier.clickable` на Surface.
 - Дизайн: «бумага + синий» — тёплый кремовый холст `#FAF9F5`, один акцент синий `#2F6BED`
-  (в тёмной `#6FA0F5`), тёмный primary, засечки в заголовках, границы вместо теней (см. `REDESIGN_CLAUDE_DESIGN.md`;
-  его терракотовый акцент НЕ действует — 01.12.2026 выбран синий).
+  (в тёмной `#6FA0F5`), тёмный primary, засечки в заголовках, границы вместо теней (см. `DESIGN.md`).
   Цвета — только через `MaterialTheme.colorScheme` / `AppColors` / `StatusColors`; hex в композаблах не хардкодить.
   Акцент буквами — `AppColors.accentText` (чистый `accent` для мелкого текста не проходит по контрасту).
 - UI-атомы — `ui/Controls.kt`: `PrimaryButton` / `SecondaryButton` / `GhostButton`, `AppField`, `AppMenu` + `AppMenuItem`.
@@ -96,17 +97,17 @@ DI — **Koin 4.1.1**, граф в `app/…/di/AppModule.kt` (`dataModule` / `ga
 - Ключи и секреты — в `~/.adventai/config.json` или переменных окружения, **не** в репозитории.
 - JVM-target Kotlin = Java (21); публичный класс не должен светить `internal`-тип в конструкторе.
 
-## Справочные документы (`.claude/`)
+## Справочные документы
 
-База знаний дробится по темам — индекс в `.claude/INDEX.md`:
+Полный индекс — `.claude/INDEX.md`. Одна тема = один файл; новый файл заводить, только если темы ещё нет.
 
-- `ARCHITECTURE.md` — слои, карта файлов, поток данных, сборка, грабли.
-- `CONTEXT_WINDOW.md` — контекстное окно, стратегии контекста, токены.
-- `MEMORY_MODEL.md` — модель памяти (3 слоя), хранение, маршрутизация.
-- `PROMPTING.md` — промпт-инжиниринг, системный промпт, формат `[checklist]`.
-- `STATE_MACHINE.md` — состояние задачи и инварианты (роадмап).
-- `ANTIPATTERNS.md` — чего не делать.
-- `REDESIGN_CLAUDE_DESIGN.md` (в корне) — **действующий** бриф визуального слоя (бумага, засечки, плоскость);
-  акцент в нём терракотовый, но в приложении он синий `#2F6BED` — см. врезку в начале файла.
-- `DESIGN_BRIEF.md` (в корне) — прежний бриф в стиле Claude Code; по визуальному слою заменён на редизайн выше,
-  раскладка/принципы взаимодействия оттуда остаются в силе.
+- `.claude/ARCHITECTURE.md` — модули, карта файлов, поток данных, сборка, грабли.
+- `.claude/CONTEXT_WINDOW.md` — контекстное окно, режимы памяти, токены.
+- `.claude/MEMORY_MODEL.md` — 3 слоя памяти, хранение, агент авто-наполнения.
+- `.claude/STATE_MACHINE.md` — автомат задачи, оркестратор, инварианты и страж.
+- `.claude/PROMPTING.md` — слои промпта, load-bearing дубли, формат `[checklist]`.
+- `.claude/MCP.md` — инструменты по MCP: клиент, свой сервер, планировщик.
+- `.claude/ANTIPATTERNS.md` — чего не делать.
+- `.claude/MODULARIZATION.md` — порядок рефакторинга (на его шаги ссылается код сборки).
+- В корне: `RAG.md` (RAG целиком), `LOCAL_LLM.md`, `LLM_SERVICE.md`, `DEV_ASSISTANT.md` (`/help`),
+  `SKILL_CLI_PATTERN.md`, `DESIGN.md` (визуальный слой и раскладка — единственный действующий документ).
