@@ -66,6 +66,7 @@ DI — **Koin 4.1.1**, граф в `app/…/di/AppModule.kt` (`dataModule` / `ga
 .\gradlew.bat run                          # запустить (откроется окно)
 .\gradlew.bat createDistributable          # app-image: build\compose\binaries\main\app\AdventAI\AdventAI.exe
 .\gradlew.bat packageMsi                   # установщик .msi (WiX скачивается плагином)
+.\gradlew.bat check --continue            # компиляция + тесты + detekt — то же, что гоняет CI
 ```
 
 ## Навигация по коду (ast-index)
@@ -95,6 +96,8 @@ DI — **Koin 4.1.1**, граф в `app/…/di/AppModule.kt` (`dataModule` / `ga
   Забытый перевод роняет `I18nCatalogTest`. Промпты ролей остаются на русском; язык ОТВЕТА задаёт
   `AppLanguage.replyDirective()` — не вшивать «отвечай по-русски» в тексты промптов.
 - Ключи и секреты — в `~/.adventai/config.json` или переменных окружения, **не** в репозитории.
+  Страхует хук `.claude/hooks/guard-secrets.sh` (PreToolUse на Bash): блокирует `git commit`, если в индексе
+  `.env`, ключ, сертификат, `credentials.json` или корневой `config.json`. Маски — синхронно с `.gitignore`.
 - JVM-target Kotlin = Java (21); публичный класс не должен светить `internal`-тип в конструкторе.
 
 ## Справочные документы

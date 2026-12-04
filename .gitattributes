@@ -1,0 +1,5 @@
+# Shell-скрипты всегда с LF-окончаниями.
+# core.autocrlf=true иначе выдаст их при checkout в CRLF, и bash споткнётся
+# о \r («bad interpreter», сравнения строк ломаются) — хук .claude/hooks/*.sh
+# молча перестанет работать на свежем клоне.
+*.sh text eol=lf
